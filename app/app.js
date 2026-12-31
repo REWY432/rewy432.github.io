@@ -10,20 +10,21 @@ function render(){
  main.innerHTML=syncStatus()+(storeError?'<p class="warning">'+esc(storeError)+'</p>':'')+({home,calendar,dogs:directory,money:finance})[page]();
 }
 function row(v){
- const left=delta(today,v.end),soon=delta(today,v.start);
+ const left=delta(today,v.end),soon=delta(today,v.start),state=visitStatus(v);
  let line=range(v),cls='';
- if(v.status==='active'&&left<=1){line=left===1?'Выезд завтра':left===0?'Выезд сегодня':'Выезд '+short(v.end);cls=left<=0?'orange':''}
- else if(v.status==='active'&&soon===0){line='Заезд сегодня';cls='green'}
- else if(v.status==='booked'){line=soon===1?'Заезд завтра':'Заезд '+short(v.start);cls='blue'}
+ if(state==='active'&&left<=1){line=left===1?'Выезд завтра':left===0?'Выезд сегодня':'Выезд '+short(v.end);cls=left<=0?'orange':''}
+ else if(state==='active'&&soon===0){line='Заезд сегодня';cls='green'}
+ else if(state==='booked'){line=soon===1?'Заезд завтра':'Заезд '+short(v.start);cls='blue'}
  else if(v.status==='tentative'||v.status==='wait'){line=(v.status==='wait'?'Ожидание':'Заявка')+' · '+short(v.start);cls='orange'}
  else if(v.status==='done'){line=range(v)+(v.end.slice(0,4)!==today.slice(0,4)?' '+v.end.slice(0,4):'')}
  return `<button data-a="visit" data-id="${v.id}" class="row">${avatar(v)}<span class="who"><b>${esc(v.name)}</b><small>${esc(v.breed)}</small></span><span class="amount"><b>${paid(v)&&balance(v)===0?'<span class="green">✓ </span>':''}${money(total(v))}</b><small class="${cls}">${line}</small></span>${icon('ChevronRight',17)}</button>`
 }
 const list=(items,no='Визитов пока нет')=>items.length?`<div class="list">${items.map(row).join('')}</div>`:empty(no);
 function home(){
- const active=visits.filter(v=>v.status==='active'),booked=visits.filter(v=>['booked','tentative','wait'].includes(v.status));
+ const active=visits.filter(v=>visitTab(v)==='active'),booked=visits.filter(v=>visitTab(v)==='booked');
+ const pending=visits.filter(needsCheckout);
  const arrival=visits.filter(v=>holds(v)&&v.start===today),departure=visits.filter(v=>holds(v)&&v.end===today);
- const items=visits.filter(v=>filter==='all'||v.status===filter||filter==='booked'&&booked.includes(v));
+ const items=visits.filter(v=>filter==='all'||visitTab(v)===filter);
  const order=sort==='default'?({active:'out',booked:'old'})[filter]||'new':sort;
  items.sort(({out:(a,b)=>a.end.localeCompare(b.end),new:(a,b)=>b.start.localeCompare(a.start),old:(a,b)=>a.start.localeCompare(b.start),name:(a,b)=>a.name.localeCompare(b.name,'ru')})[order]);
  return `<div class="dashboard"><aside>
@@ -36,6 +37,7 @@ function home(){
  </aside>
  <section class="visits"><div class="heading"><h2>Визиты</h2><button data-a="sort" class="sort ${sort==='default'?'':'green'}">${icon('ArrowUpDown',16)}${sort==='default'?'Сортировка':{out:'По выезду',new:'Сначала новые',old:'Сначала ранние',name:'По кличке'}[sort]}</button></div>
  ${tabs('filter',[['active','Сейчас <span>'+active.length+'</span>'],['booked','Бронь <span>'+booked.length+'</span>'],['done','Архив'],['all','Все']],filter)}
+ ${pending.length&&filter==='active'?action('overdue','Проверить выезд · '+pending.length,'option orange','Clock3'):''}
  ${list(items,'Здесь пока нет визитов')}</section></div>`
 }
 function plan(a,d){
@@ -59,7 +61,7 @@ function calendar(){
  }).join('');
  const bars=visible.map(v=>{
   const start=Math.max(0,delta(first,v.start)),end=Math.min(6,delta(first,v.end));
-  return `<button class="bar" data-a="visit" data-id="${v.id}" aria-label="${esc(v.name)}, ${range(v)}"><span>${esc(v.name)}</span><i class="${v.status}" style="grid-column:${2+start}/${end+3}">${end-start>=3?range(v):''}${v.end<=dates[6]?'<em data-grip="'+v.id+'" aria-hidden="true"></em>':''}</i></button>`
+  return `<button class="bar" data-a="visit" data-id="${v.id}" aria-label="${esc(v.name)}, ${range(v)}"><span>${esc(v.name)}</span><i class="${visitStatus(v)}" style="grid-column:${2+start}/${end+3}">${end-start>=3?range(v):''}${v.end<=dates[6]?'<em data-grip="'+v.id+'" aria-hidden="true"></em>':''}</i></button>`
  }).join('');
  const wait=visits.filter(v=>v.status==='wait');
  return `<div class="heading"><h1>Календарь</h1><button class="link" data-a="today">Сегодня</button></div>

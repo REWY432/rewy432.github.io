@@ -8,7 +8,10 @@ const iso=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
 const date=s=>new Date(s+'T12:00:00');
 function add(s,n){const d=date(s);d.setDate(d.getDate()+n);return iso(d)}
 const delta=(a,b)=>Math.round((date(b)-date(a))/86400000);
-let today=iso(new Date()), shift=n=>add(today,n);
+// The booking calendar follows the spreadsheet's time zone, even while travelling.
+const moscowDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Moscow',year:'numeric',month:'2-digit',day:'2-digit'});
+const currentDay=()=>moscowDay.format(new Date());
+let today=currentDay(), shift=n=>add(today,n);
 const longDate=(s,opts={day:'numeric',month:'long'})=>date(s).toLocaleDateString('ru-RU',opts).replace(/ г\.$/,'');
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const month=s=>s.slice(0,7)+'-01';
@@ -38,6 +41,17 @@ const paid=v=>sum(v.payments);
 const balance=v=>total(v)-paid(v);
 const holds=v=>['active','booked','done'].includes(v.status);
 const statusOn=(v,s)=>v.start<=s&&v.end>=s;
+// Derive the display state without rewriting bookings, payments or sync revisions.
+function visitStatus(v){
+ if(v.status!=='booked'&&v.status!=='active')return v.status;
+ return v.start>today?'booked':'active'
+}
+const needsCheckout=v=>visitStatus(v)==='active'&&v.end<today;
+function visitTab(v){
+ const state=visitStatus(v);
+ if(needsCheckout(v))return 'overdue';
+ return state==='wait'||state==='tentative'?'booked':state
+}
 const byId=id=>visits.find(v=>v.id==id);
 const pet=id=>db.pets.find(p=>p.id==id);
 const group=id=>visits.filter(v=>v.petId==id);

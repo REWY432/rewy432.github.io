@@ -7,7 +7,7 @@ function searchResults(q){return list(visits.filter(v=>match(v,q)).sort((a,b)=>b
 function setStatus(v,status){
  const obj={...v,status},error=warning(obj);
  if(error){modal('Проверьте даты','<p class="warning">'+error+'</p>'+action('edit:'+v.id,'Изменить визит'));return}
- v.status=status;filter=status;
+ v.status=status;filter=needsCheckout(v)?'all':visitTab(v);
  if(refresh('Статус · '+v.name+' · '+labels[status]))notify('Статус обновлён')
 }
 function goHome(){filter='active';selected=today;mode='month';changePage('home')}
@@ -31,6 +31,7 @@ document.addEventListener('click',async e=>{
   case 'useLocal':case 'useRemote':chooseVersion(a==='useRemote');break;
   case 'restore':restore(id);break;
   case 'clear':prepareRestore(blank(),'Очистка базы');break;
+  case 'overdue':modal('Проверить выезд',list(visits.filter(needsCheckout)));break;
   case 'unverified':modal('Сверка оплаты',list(visits.filter(v=>v.unverified)));break;
   case 'unpaid':delete v.unverified;if(save('Подтверждено отсутствие оплаты · '+v.name)){render();visit(v)}break;
   case 'confirmRestore':{
@@ -75,10 +76,11 @@ document.addEventListener('click',async e=>{
   }
 
   case 'period':period=Number(id);render();break;
-  case 'revenue':dailyLedger(summary(id,add(changeMonth(id,1),-1)));break;
+  case 'revenue':revenueDetails(summary(id,id===month(today)?today:add(changeMonth(id,1),-1)));break;
+  case 'breakdown':revenueDetails(selectedSummary());break;
   case 'ledger':dailyLedger(selectedSummary());break;
   case 'client':{const c=selectedSummary().clients[id];modal(esc(c.owner),list(c.items));break}
-  case 'goal':modal('Цель на месяц','<form id="goalForm">'+amountField('goal','Поступления, ₽',db.goal,0,1e10)+'<small>Введите 0, чтобы убрать цель.</small>'+submit('Сохранить цель')+'</form>');break;
+  case 'goal':modal('Цель на месяц','<form id="goalForm">'+amountField('goal','Доход по визитам, ₽',db.goal,0,1e10)+'<small>Введите 0, чтобы убрать цель.</small>'+submit('Сохранить цель')+'</form>');break;
   case 'debts':modal('Долги по визитам',owing().map(t=>action('payments:'+t.id,`<span>${esc(t.name)} · ${full(t.end)}</span><b>${money(balance(t))}</b>`,'option')).join('')||empty('Все счета оплачены'));break;
   case 'cost':costView(db.costs.find(c=>c.id===id));break;
   case 'removeCost':modal('Удалить расход?',action('deleteCost:'+id,'Подтвердить удаление','danger')+action('close','Отмена'));break;
@@ -98,8 +100,11 @@ document.addEventListener('click',async e=>{
   case 'remove':modal('Удалить визит?',identity(v)+stay(v)+bill(v)+action('delete:'+id,'Удалить с платежами и расходами','danger')+action('edit:'+id,'Отмена'));break;
   case 'delete':db.visits=visits.filter(t=>t!==v);if(refresh('Удалён визит · '+v.name))notify('Визит удалён');break;
   case 'status':{
-   const status={done:'active',active:'done',booked:'active',tentative:'booked',wait:'booked'}[v.status];
-   modal('Изменить статус?',identity(v)+stay(v)+bill(v)+`<p class="note">Статус после изменения — ${labels[status]}. Если изменились даты, сначала отредактируйте визит.</p>`+action('confirmStatus:'+v.id+':'+status,'Подтвердить','primary')+action('edit:'+v.id,'Изменить визит'),'visit:'+id);break
+   if(visitStatus(v)==='booked'){
+    modal('Ранний заезд',identity(v)+stay(v)+'<p class="note">Чтобы отметить заезд раньше срока, укажите фактическую дату заезда. Стоимость пересчитается.</p>'+action('edit:'+v.id,'Изменить даты','primary'),'visit:'+v.id);break
+   }
+   const status={done:'active',active:'done',booked:'active',tentative:'booked',wait:'booked'}[visitStatus(v)];
+   modal('Изменить статус?',identity(v)+stay(v)+bill(v)+`<p class="note">Статус после изменения — ${labels[visitStatus({...v,status})]}. Если изменились даты, сначала отредактируйте визит.</p>`+action('confirmStatus:'+v.id+':'+status,'Подтвердить','primary')+action('edit:'+v.id,'Изменить визит'),'visit:'+id);break
   }
   case 'confirmStatus':setStatus(v,arg);break;
  }
@@ -147,12 +152,12 @@ dialog.addEventListener('click',e=>{
  const box=dialog.getBoundingClientRect();
  if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()
 });
-dialog.addEventListener('close',()=>{if(!dialog.open){dialog.innerHTML='';remotePending=null;pendingRestore=null}});
+dialog.addEventListener('close',()=>{if(!dialog.open){refreshDay();dialog.innerHTML='';remotePending=null;pendingRestore=null}});
 render();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{storeError='Не удалось подготовить офлайн-режим. Проверьте подключение.';render()});
 startSync();
 function refreshDay(){
- const d=iso(new Date());
+ const d=currentDay();
  if(today!==d&&!dialog.open){if(selected===today)selected=d;today=d;render()}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){refreshDay();synchronize()}});

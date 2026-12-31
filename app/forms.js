@@ -62,16 +62,16 @@ function bill(v){
 function visit(v){
  const id=v.id,due=balance(v),pending=['tentative','wait'].includes(v.status);
  const status={done:'Вернуть на передержку',active:'Завершить визит',booked:'Отметить заезд',wait:'Подтвердить бронь',tentative:'Подтвердить бронь'};
- modal('Визит',identity(v)+`<div class="line"><strong class="green">${labels[v.status]}</strong>${action('edit:'+id,'Изменить','link','Pencil')}</div>
+ modal('Визит',identity(v)+`<div class="line"><strong class="green">${needsCheckout(v)?'Проверить выезд':labels[visitStatus(v)]}</strong>${action('edit:'+id,'Изменить','link','Pencil')}</div>
  ${stay(v)}${v.note?`<p class="note">${esc(v.note)}</p>`:''}${bill(v)}
  ${action('payments:'+id,v.unverified?'Сверить оплату':due>0?'Внести оплату':due<0?'Оформить возврат':'История оплат','primary','Wallet')}
  <div class="actions">${action('profile:'+v.petId,'Профиль','','Dog')}${action('receipt:'+id,'Выездной лист','','ReceiptText')}${action('expense:'+id,'Расход','','Plus')}${action('payments:'+id,'Платежи','','History')}</div>
- ${pending&&warning({...v,status:'booked'})?'<p class="warning">'+warning({...v,status:'booked'})+'</p>':''}${action('status:'+id,status[v.status])}`)
+ ${pending&&warning({...v,status:'booked'})?'<p class="warning">'+warning({...v,status:'booked'})+'</p>':''}${action('status:'+id,status[visitStatus(v)])}`)
 }
 function payments(v){
  const due=balance(v),history=v.payments.map(p=>line(esc(p.kind)+' · '+esc(p.method)+'<br><small>'+full(p.day)+'</small>',money(p.amount))).join('');
  modal('Платежи',identity(v)+bill(v)+`${v.unverified?action('unpaid:'+v.id,'Подтвердить, что оплаты не было'):''}<form id="payment" data-id="${v.id}">
- ${pair(select('kind','Тип',[['Оплата','Оплата'],['Предоплата','Предоплата'],...(paid(v)>0?[['Возврат','Возврат']]:[])],due<0?'Возврат':v.status==='booked'?'Предоплата':'Оплата'),amountField('amount','Сумма, ₽',Math.abs(due)||'',1,1e10))}
+ ${pair(select('kind','Тип',[['Оплата','Оплата'],['Предоплата','Предоплата'],...(paid(v)>0?[['Возврат','Возврат']]:[])],due<0?'Возврат':visitStatus(v)==='booked'?'Предоплата':'Оплата'),amountField('amount','Сумма, ₽',Math.abs(due)||'',1,1e10))}
  ${pair(select('method','Способ',methods.map(m=>[m,m]),methods[0]),dateField('day','Дата',v.unverified&&v.end<today?v.end:today,'max="'+today+'"'))}
  <div class="form-error"></div>${submit('Сохранить платёж')}</form>${history?'<h3>История оплат</h3>'+history:''}`,'visit:'+v.id)
 }
@@ -79,7 +79,7 @@ function newVisit(v,p,dates){
  p=p||pet(v?.petId);
  const start=v?.start||dates?.start||(page==='calendar'?selected:today);
  const end=v?.end||dates?.end||add(start,1),size=p?.size??1;
- const status=v?.status||(start>today?'booked':end<today?'done':'active');
+ const status=v?visitStatus(v):(start>today?'booked':end<today?'done':'active');
  modal(v?'Изменить визит':'Новый визит',`<form id="visitForm" data-id="${v?.id||''}">
  ${v?identity(p):select('pet','Питомец',[['','Новая собака'],...petOptions()],p?.id||'')}
  <fieldset id="newPet" ${p?'hidden disabled':''}>${nameFields()}${select('size','Размер породы',Object.entries(sizes),1)}<details><summary>Хозяин, уход и скидка</summary>${profileFields()}</details></fieldset>
@@ -103,7 +103,10 @@ function updatePreview(form,changed=''){
  if(['pet','size','rate'].includes(changed))f.price.value=(p?p.rate:+f.rate?.value)||prices[p?.size??f.size.value];
  const start=f.start.value,end=f.end.value;
  f.end.min=start;
- if((changed==='start'||changed==='end')&&start&&!v&&!form.dataset.status)f.status.value=start>today?'booked':end<today?'done':'active';
+ if((changed==='start'||changed==='end')&&start&&!form.dataset.status){
+  if(!v)f.status.value=start>today?'booked':end<today?'done':'active';
+  else if(['booked','active'].includes(v.status))f.status.value=start>today?'booked':'active'
+ }
  if(changed==='status')form.dataset.status='true';
  const n=start&&end?delta(start,end)+1:0;
  if(changed==='discount')form.dataset.manual='true';
@@ -123,7 +126,7 @@ function submitVisit(form,data,v){
  const obj={petId:p.id,discountPercent:form.dataset.manual?0:v?v.discountPercent||0:p.loyalty||0,start:data.start,end:data.end,status:data.status,note:data.note.trim(),price:+data.price,discount:+data.discount};
  if(v)Object.assign(v,obj);
  else visits.unshift({...obj,id:uid(),expenses:[],payments:+data.advance?[{kind:'Предоплата',amount:+data.advance,method:data.method,day:today}]:[]});
- filter=['wait','tentative'].includes(obj.status)?'booked':obj.status;
+ filter=needsCheckout(obj)?'all':visitTab(obj);
  selected=obj.start;search='';
  if(save((v?'Изменён визит · ':'Новый визит · ')+p.name)){
   changePage(page==='calendar'?'calendar':'home');notify(v?'Изменения сохранены':'Визит добавлен')
