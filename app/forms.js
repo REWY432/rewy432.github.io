@@ -4,8 +4,12 @@ function notify(text){
  timer=setTimeout(()=>$('#message').textContent='',2900);
 }
 function modal(title,html,back=''){
+ const nested=dialog.open;
+ cancelDismissal();
  dialog.innerHTML=`<div class="modal-head">${back?btn(back,'ArrowLeft','Назад'):''}<h2 id="modal-heading">${title}</h2>${btn('close','X','Закрыть')}</div><div class="content">${html}</div>`;
- if(!dialog.open)dialog.showModal();
+ dialog.classList.toggle('draggable',!dialog.querySelector('form,input,textarea,select'));
+ if(!nested)dialog.showModal();
+ else appear(dialog.querySelector('.content'),0,8);
  $('#message').textContent='';
  dialog.scrollTop=0;
 }

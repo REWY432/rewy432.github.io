@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 190">
+<svg xmlns="http://www.w3.org/2000/svg" id="still" viewBox="0 0 240 190">
+<style>
+:target .hello,:target .eyes,:target .lights{animation:none!important}
+@media (prefers-reduced-motion:no-preference){
+ .hello{transform-origin:133px 134px;animation:tilt 2.4s .25s ease-in-out}
+ .eyes{transform-origin:124px 78px;animation:blink .17s 1.32s ease-in-out}
+ .lights{animation:shine 1.6s .45s ease-in-out}
+ @keyframes tilt{0%,100%{transform:rotate(0)}32%,50%{transform:rotate(7deg)}80%{transform:rotate(-1.5deg)}}
+ @keyframes blink{50%{transform:scaleY(.08)}}
+ @keyframes shine{0%,55%,100%{opacity:1}26%,80%{opacity:.3}}
+}
+</style>
 <defs>
  <linearGradient id="fur" x2=".28" y2="1"><stop stop-color="#ffb452"/><stop offset="1" stop-color="#e87927"/></linearGradient>
  <g id="flower" fill="#ffffef"><ellipse rx="3" ry="5" cy="-4"/><ellipse rx="3" ry="5" cy="4"/><ellipse rx="5" ry="3" cx="4"/><ellipse rx="5" ry="3" cx="-4"/><circle fill="#ffb33a" r="3.3"/></g>
@@ -12,7 +23,7 @@
 <path fill="#4aab81" d="M68 190c-12-10-10-34 7-22-12-29 17-44 27-9l83 21q7-32 19-30 4 0 5 7 10-42 31-20v53"/>
 <path d="M218 181q-5-42 18-68m-17 43q7-17 25-18m-24 13q-2-16-12-23M84 190q6-38-31-66" stroke="#27805e" fill="none" stroke-width="2.4"/>
 <path fill="#27805e" d="M225 131q-2-25 16-29-1 17-16 29m-7 16q-16-6-17-26 13 1 17 26m1 12q8-24 25-22-4 18-25 22M74 151q-26-8-27-31 16 1 27 31m7 16q-20-20-35-12 8 15 35 12m-5-17q-6-23 4-28 9 10-4 28"/>
-<use href="#shine" x="48" y="46" fill="#fff"/><use href="#shine" x="197" y="20" fill="#fff"/><use href="#shine" x="213" y="78" fill="white" transform="translate(53 19) scale(.75)"/>
+<g class="lights"><use href="#shine" x="48" y="46" fill="#fff"/><use href="#shine" x="197" y="20" fill="#fff"/><use href="#shine" x="213" y="78" fill="white" transform="translate(53 19) scale(.75)"/></g>
 <g transform="translate(2 5)">
 <path d="M88 193Q83 131 115 118l53 2q36 8 41 73" fill="url(#fur)"/>
 <path d="M95 191q-1-45 26-61l31 11q6 24 11 50" fill="#fff8e9"/>
@@ -20,7 +31,7 @@
 <path d="M89 119q38 15 90-7l10 23q-19 24-66 37-16 3-25-10z" fill="#098361"/>
 <path d="M91 125q64 20 90-9l5 8q-21 27-91 15z" fill="#005e46"/>
 <g fill="#b5ecbc"><circle cx="114" cy="153" r="3"/><circle cx="137" cy="155" r="3"/><circle cx="151" cy="144" r="3"/><circle cx="168" cy="135" r="3"/></g>
-<g transform="rotate(-8 131 85)">
+<g class="hello"><g transform="rotate(-8 131 85)">
 <path fill="#d46823" d="M84 80Q58 67 66 8Q69-12 109 40l41 2Q199-10 195 19q-1 46-22 63"/>
 <path fill="url(#fur)" d="M85 81Q59 60 68 8Q72-9 113 42l34 4Q201-10 193 21q-4 47-20 62"/>
 <path fill="#b15432" d="M84 67Q71 46 74 17q1-8 29 29l-4 17m60-16q32-33 29-20-4 32-16 42"/>
@@ -28,7 +39,7 @@
 <path d="M78 77Q93 27 127 36q-2-6 10-8l-3 6q6-4 12-1l-5 4c25 4 36 29 43 49q5 9 11 11l-7 1 7 7-8 1q-11 38-65 37-46-1-55-39l-6-2 7-6-5-2q10-2 15-17" fill="url(#fur)"/>
 <path d="M69 93q17-8 29-2 14-1 16-22l6-31q9-4 15-2c-7 14-11 24-6 36q6 24 23 22 17-5 31-9 5 9 12 12l-7 1 7 7-8 1q-11 38-65 37-46-1-55-39l-6-2 7-6-5-2z" fill="#fff9ed"/>
 <path fill="#ffefdb" d="M96 60q3-8 10-5c7 4-16 15-10 5m46-2q-4-5 4-5 9 0 11 9 0 4-15-4"/>
-<use href="#eye" x="96" y="78"/><use href="#eye" x="150" y="77"/>
+<g class="eyes"><use href="#eye" x="96" y="78"/><use href="#eye" x="150" y="77"/></g>
 <g fill="#ffa783" opacity=".8"><ellipse cx="85" cy="92" rx="8" ry="4"/><ellipse cx="164" cy="92" rx="9" ry="4"/></g>
 <path d="M98 101q24 6 48-1-7 30-27 29-13-2-21-28" fill="#46241e"/>
 <path d="M110 119q8-9 24-4 2 22-12 21-10 0-12-17" fill="#fc8883"/>
@@ -37,7 +48,7 @@
 <path d="M111 90q1-7 18-4 6 2 0 8-9 11-18-4" fill="#211e1a"/>
 <path d="M115 89q3-2 8-1" stroke="#716257" stroke-width="2" stroke-linecap="round"/>
 <g fill="#c68962"><circle cx="98" cy="95" r="1"/><circle cx="104" cy="92" r="1.2"/><circle cx="142" cy="92" r="1.2"/><circle cx="147" cy="95" r="1"/></g>
-</g></g>
+</g></g></g>
 <path fill="#177959" d="M164 190q24-32 38-15 8-31 26-11 6-14 12-11v37M42 190q-3-21 16-11 7-24 18-3 18-11 28 14"/>
 <use href="#flower" transform="translate(65 172) rotate(25)"/><use href="#flower" transform="translate(217 162) rotate(30) scale(1.2)"/><use href="#flower" transform="translate(197 182) rotate(15) scale(.7)"/>
 </svg>

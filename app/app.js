@@ -1,13 +1,15 @@
 const navigation=[['home','House','Главная'],['calendar','CalendarDays','Календарь'],['new','Plus','Новый визит'],['dogs','PawPrint','Питомцы'],['money','ChartNoAxesColumn','Финансы']];
 const btn=(a,ic,title,cls='')=>`<button type="button" class="icon ${cls}" data-a="${a}" aria-label="${title}" title="${title}">${icon(ic)}</button>`;
-const tabs=(action,options,active)=>`<div class="tabs">${options.map(([id,text])=>`<button data-a="${action}" data-id="${id}" aria-pressed="${id==active}">${text}</button>`).join('')}</div>`;
+const tabs=(action,options,active)=>`<div class="tabs">${options.map(([id,text])=>`<button data-a="${action}" data-id="${id}" aria-pressed="${id==active}">${id==active?'<i class="marker"></i>':''}${text}</button>`).join('')}</div>`;
 const avatar=(v,cls='')=>`<span aria-hidden="true" class="avatar tone${Array.from(v.name).reduce((a,c)=>a+c.charCodeAt(0),0)%5} ${cls}">${esc(Array.from(v.name)[0].toUpperCase())}</span>`;
 const empty=(title,text='')=>`<div class="empty">${icon('PawPrint',32)}<strong>${title}</strong>${text}</div>`;
 const paw=`<svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 34" fill="currentColor"><g transform="rotate(-13 17 17)"><ellipse cx="5" cy="14" rx="3.7" ry="5.1" transform="rotate(-26 5 14)"/><ellipse cx="12.3" cy="7" rx="3.8" ry="5.7" transform="rotate(-9 12 7)"/><ellipse cx="22" cy="7" rx="3.8" ry="5.7" transform="rotate(10 22 7)"/><ellipse cx="29" cy="14" rx="3.7" ry="5.1" transform="rotate(25 29 14)"/><path d="M17 14c5 0 7 5 10 9 4 6-1 11-7 8-2-1-4-1-6 0-7 3-11-3-7-8 3-4 5-9 10-9"/></g></svg>`;
-function render(){
- $('header').innerHTML=`<button class="brand" data-a="home">${paw}Передержка</button><div class="tools">${btn('search','Search','Поиск по визитам')}${btn('settings','Settings','Настройки')}</div>`;
- $('nav').innerHTML=navigation.map(([a,i,title])=>`<button data-a="${a}" aria-label="${title}" ${a===page?'aria-current="page"':''}>${icon(i,a==='new'?28:23)}<span>${title}</span></button>`).join('');
- main.innerHTML=syncStatus()+(storeError?'<p class="warning">'+esc(storeError)+'</p>':'')+({home,calendar,dogs:directory,money:finance})[page]();
+function render(effect='',direction=1){
+ const previous=effect?captureSelection(effect):null;
+ $('header').innerHTML=`<div class="mast">${paw}<div><button class="brand" data-a="home">Передержка</button>${syncStatus()}</div></div><div class="tools">${btn('search','Search','Поиск по визитам')}${btn('settings','Settings','Настройки')}</div>`;
+ $('nav').innerHTML=navigation.map(([a,i,title])=>`<button data-a="${a}" aria-label="${title}" ${a===page?'aria-current="page"':''}>${a===page?'<i class="marker"></i>':''}${icon(i,a==='new'?28:23)}<span>${title}</span></button>`).join('');
+ main.innerHTML=(storeError?'<p class="warning">'+esc(storeError)+'</p>':'')+({home,calendar,dogs:directory,money:finance})[page]();
+ if(effect)reveal(effect,previous,direction);
 }
 function row(v){
  const left=delta(today,v.end),soon=delta(today,v.start),state=visitStatus(v);
@@ -23,6 +25,8 @@ const list=(items,no='Визитов пока нет')=>items.length?`<div class
 function home(){
  const active=visits.filter(v=>visitTab(v)==='active'),booked=visits.filter(v=>visitTab(v)==='booked');
  const pending=visits.filter(needsCheckout);
+ const occupied=occupancy(today);
+ const capacityBar=db.capacity<=12?Array.from({length:db.capacity},(_,i)=>'<i'+(i<occupied?' class="taken"':'')+'></i>').join(''):'<i class="taken" style="flex:0 0 '+Math.min(100,occupied*100/db.capacity)+'%"></i>';
  const arrival=visits.filter(v=>holds(v)&&v.start===today),departure=visits.filter(v=>holds(v)&&v.end===today);
  const items=visits.filter(v=>filter==='all'||visitTab(v)===filter);
  const order=sort==='default'?({active:'out',booked:'old'})[filter]||'new':sort;
@@ -33,7 +37,7 @@ function home(){
  <h1>${dogs(active.length)}</h1><div>на передержке</div>
  <div class="events"><button data-a="arrivals">${icon('ArrowDownLeft',17)}${num(arrival.length,'заезд','заезда','заездов')}</button><button data-a="departures">${icon('ArrowUpRight',17)}${num(departure.length,'выезд','выезда','выездов')}</button></div>
  </section>
- <button class="space-meter" data-a="availability">${icon('CalendarSearch',18)}<span>${occupancy(today)>db.capacity?freeText(today):freeText(today)+' из '+db.capacity}</span><b>Найти даты</b>${icon('ChevronRight',16)}</button><div class="desk"><h2>План на сегодня</h2>${plan(arrival,departure)}</div>
+ <button class="space-meter" data-a="availability">${icon('CalendarSearch',18)}<span>${occupied>db.capacity?freeText(today):freeText(today)+' из '+db.capacity}<span class="capacity" aria-hidden="true">${capacityBar}</span></span><b>Найти даты</b>${icon('ChevronRight',16)}</button><div class="desk"><h2>План на сегодня</h2>${plan(arrival,departure)}</div>
  </aside>
  <section class="visits"><div class="heading"><h2>Визиты</h2><button data-a="sort" class="sort ${sort==='default'?'':'green'}">${icon('ArrowUpDown',16)}${sort==='default'?'Сортировка':{out:'По выезду',new:'Сначала новые',old:'Сначала ранние',name:'По кличке'}[sort]}</button></div>
  ${tabs('filter',[['active','Сейчас <span>'+active.length+'</span>'],['booked','Бронь <span>'+booked.length+'</span>'],['done','Архив'],['all','Все']],filter)}

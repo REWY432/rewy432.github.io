@@ -1,5 +1,6 @@
 function changePage(a){
- dialog.close();page=a;search='';render();window.scrollTo(0,0);
+ const direction=Math.sign(navigation.findIndex(([id])=>id===a)-navigation.findIndex(([id])=>id===page));
+ dialog.close();page=a;search='';render(direction?'page':'',direction);window.scrollTo(0,0);
 }
 
 function refresh(reason){dialog.close();const success=save(reason);render();return success}
@@ -17,7 +18,7 @@ document.addEventListener('click',async e=>{
  const [a,param,arg]=target.dataset.a.split(':'),id=param??target.dataset.id,v=byId(id);
  if(['home','calendar','dogs','money'].includes(a)){changePage(a);return}
  switch(a){
-  case 'close':dialog.close();break;
+  case 'close':dismissSheet();break;
   case 'settings':settings();break;
   case 'theme':theme=id;persistLocal('boarding.theme',theme);applyTheme();settings();break;
   case 'install':install();break;
@@ -59,23 +60,23 @@ document.addEventListener('click',async e=>{
   case 'editPet':editPet(pet(id));break;
   case 'removePet':modal('Удалить профиль?',identity(pet(id))+action('deletePet:'+id,'Удалить','danger')+action('close','Отмена'));break;
   case 'deletePet':if(!group(id).length){db.pets=db.pets.filter(p=>p.id!=id);for(const c of db.costs)if(c.petId===id)c.petId='';refresh('Удаление питомца')}break;
-  case 'filter':filter=id;render();break;
+  case 'filter':if(filter!==id){filter=id;render('filter')}break;
   case 'sort':modal('Сортировка',Object.entries({default:'По умолчанию',out:'Ближайший выезд',new:'Сначала новые',old:'Сначала ранние',name:'По кличке'}).map(([k,label])=>`<button class="option" data-a="order:${k}">${label}${k===sort?icon('Check'):''}</button>`).join(''));break;
-  case 'order':sort=id;dialog.close();render();break;
+  case 'order':sort=id;dialog.close();render('list');break;
   case 'arrivals':case 'departures':{
    const enter=a==='arrivals';
    modal(enter?'Заезды сегодня':'Выезды сегодня',list(visits.filter(v=>holds(v)&&(enter?v.start:v.end)===today),'На сегодня ничего не запланировано'));break
   }
   case 'today':selected=today;changePage('calendar');break;
-  case 'date':selected=id;render();break;
-  case 'mode':mode=id;render();break;
+  case 'date':if(selected!==id){selected=id;render('day')}break;
+  case 'mode':if(mode!==id){mode=id;render('mode')}break;
   case 'prev':case 'next':{
    const n=a==='prev'?-1:1;
    selected=mode==='week'?add(selected,n*7):changeMonth(selected,n);
-   render();break
+   render('calendar',n);break
   }
 
-  case 'period':period=Number(id);render();break;
+  case 'period':if(period!==Number(id)){period=Number(id);render('period')}break;
   case 'revenue':revenueDetails(summary(id,id===month(today)?today:add(changeMonth(id,1),-1)));break;
   case 'breakdown':revenueDetails(selectedSummary());break;
   case 'ledger':dailyLedger(selectedSummary());break;
@@ -150,7 +151,7 @@ document.addEventListener('submit',e=>{
 dialog.addEventListener('click',e=>{
  if(e.target!==dialog)return;
  const box=dialog.getBoundingClientRect();
- if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dialog.close()
+ if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)dismissSheet()
 });
 dialog.addEventListener('close',()=>{if(!dialog.open){refreshDay();dialog.innerHTML='';remotePending=null;pendingRestore=null}});
 render();
