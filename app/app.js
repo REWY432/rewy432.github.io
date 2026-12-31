@@ -11,23 +11,33 @@ function render(effect='',direction=1){
  main.innerHTML=(storeError?'<p class="warning">'+esc(storeError)+'</p>':'')+({home,calendar,dogs:directory,money:finance})[page]();
  if(effect)reveal(effect,previous,direction);
 }
+function paymentLabel(v){
+ const due=balance(v);
+ if(v.unverified)return '<small>Без сверки</small>';
+ if(due<0)return '<small class="blue">Возврат '+money(-due)+'</small>';
+ if(!due)return total(v)?'<small class="green">✓ Оплачено</small>':'<small>Бесплатно</small>';
+ if(paid(v)>0)return '<small class="orange">Остаток '+money(due)+'</small>';
+ return '<small class="orange">Не оплачено</small>'
+}
 function row(v){
- const left=delta(today,v.end),soon=delta(today,v.start),state=visitStatus(v);
- let line=range(v),cls='';
- if(state==='active'&&left<=1){line=left===1?'Выезд завтра':left===0?'Выезд сегодня':'Выезд '+short(v.end);cls=left<=0?'orange':''}
- else if(state==='active'&&soon===0){line='Заезд сегодня';cls='green'}
- else if(state==='booked'){line=soon===1?'Заезд завтра':'Заезд '+short(v.start);cls='blue'}
- else if(v.status==='tentative'||v.status==='wait'){line=(v.status==='wait'?'Ожидание':'Заявка')+' · '+short(v.start);cls='orange'}
- else if(v.status==='done'){line=range(v)+(v.end.slice(0,4)!==today.slice(0,4)?' '+v.end.slice(0,4):'')}
- return `<button data-a="visit" data-id="${v.id}" class="row">${avatar(v)}<span class="who"><b>${esc(v.name)}</b><small>${esc(v.breed)}</small></span><span class="amount"><b>${paid(v)&&balance(v)===0?'<span class="green">✓ </span>':''}${money(total(v))}</b><small class="${cls}">${line}</small></span>${icon('ChevronRight',17)}</button>`
+ const state=visitTab(v),active=state==='active',left=delta(today,v.end);
+ const status=state==='overdue'?'Проверить выезд':v.status==='wait'?'Ожидание':v.status==='tentative'?'Заявка':
+  active?(left===0?'Выезд сегодня':left===1?'Выезд завтра':'Ещё '+days(left)):
+  state==='booked'?(v.start===shift(1)?'Заезд завтра':'Бронь'):'Завершён';
+ const progress=active?Math.round(100*(term(v)-left)/term(v)):0;
+ const dates=range(v)+(v.end.slice(0,4)!==today.slice(0,4)?' '+v.end.slice(0,4):'');
+ return `<button data-a="visit" data-id="${v.id}" class="row visit-row ${active&&left===0?'leaving':''}">
+ ${avatar(v)}<span class="who"><b>${esc(v.name)}</b><small>${esc(v.breed)}</small></span>
+ <span class="amount"><b>${money(total(v))}</b>${paymentLabel(v)}</span>${icon('ChevronRight',16)}
+ <span class="timeline"><small>${dates}</small>
+ ${active?`<span class="track" aria-hidden="true"><i style="width:${progress}%"></i></span>`:''}
+ <small class="${active&&left===0||state==='overdue'?'orange':active?'green':state==='booked'?'blue':''}">${status}</small></span></button>`
 }
 const list=(items,no='Визитов пока нет')=>items.length?`<div class="list">${items.map(row).join('')}</div>`:empty(no);
 function home(){
  const active=visits.filter(v=>visitTab(v)==='active'),booked=visits.filter(v=>visitTab(v)==='booked');
  const pending=visits.filter(needsCheckout);
- const occupied=occupancy(today);
- const capacityBar=db.capacity<=12?Array.from({length:db.capacity},(_,i)=>'<i'+(i<occupied?' class="taken"':'')+'></i>').join(''):'<i class="taken" style="flex:0 0 '+Math.min(100,occupied*100/db.capacity)+'%"></i>';
- const arrival=visits.filter(v=>holds(v)&&v.start===today),departure=visits.filter(v=>holds(v)&&v.end===today);
+ const events=todayEvents(),{arrival,departure}=events;
  const items=visits.filter(v=>filter==='all'||visitTab(v)===filter);
  const order=sort==='default'?({active:'out',booked:'old'})[filter]||'new':sort;
  items.sort(({out:(a,b)=>a.end.localeCompare(b.end),new:(a,b)=>b.start.localeCompare(a.start),old:(a,b)=>a.start.localeCompare(b.start),name:(a,b)=>a.name.localeCompare(b.name,'ru')})[order]);
@@ -35,9 +45,9 @@ function home(){
  <section class="summary">
  <button class="date" data-a="today">${cap(longDate(today,{weekday:'long',day:'numeric',month:'long'}))}${icon('ChevronDown',16)}</button>
  <h1>${dogs(active.length)}</h1><div>на передержке</div>
- <div class="events"><button data-a="arrivals">${icon('ArrowDownLeft',17)}${num(arrival.length,'заезд','заезда','заездов')}</button><button data-a="departures">${icon('ArrowUpRight',17)}${num(departure.length,'выезд','выезда','выездов')}</button></div>
+ <button class="find-space" data-a="availability">${icon('CalendarSearch',16)}Найти даты</button>
  </section>
- <button class="space-meter" data-a="availability">${icon('CalendarSearch',18)}<span>${occupied>db.capacity?freeText(today):freeText(today)+' из '+db.capacity}<span class="capacity" aria-hidden="true">${capacityBar}</span></span><b>Найти даты</b>${icon('ChevronRight',16)}</button><div class="desk"><h2>План на сегодня</h2>${plan(arrival,departure)}</div>
+ ${todayPanel(events)}<div class="desk"><h2>План на сегодня</h2>${plan(arrival,departure)}</div>
  </aside>
  <section class="visits"><div class="heading"><h2>Визиты</h2><button data-a="sort" class="sort ${sort==='default'?'':'green'}">${icon('ArrowUpDown',16)}${sort==='default'?'Сортировка':{out:'По выезду',new:'Сначала новые',old:'Сначала ранние',name:'По кличке'}[sort]}</button></div>
  ${tabs('filter',[['active','Сейчас <span>'+active.length+'</span>'],['booked','Бронь <span>'+booked.length+'</span>'],['done','Архив'],['all','Все']],filter)}
@@ -76,9 +86,9 @@ function calendar(){
  ${weekly?bars+'<p class="hint">Потяните за правый край полосы, чтобы изменить выезд.</p><div class="legend"><span>На месте</span><span>Бронь</span><span>Архив</span><span>Заявка</span></div>':'<div class="legend load"><span>Есть места</span><span>Мало мест</span><span>Мест нет</span></div>'}</div>
  <div class="heading"><h2>${longDate(selected)} · ${occupancy(selected)} из ${db.capacity}</h2>${btn('new','CalendarPlus','Новый визит на этот день')}</div>${list(chosen,'На эту дату визитов нет')}`
 }
-function availabilityView(){
+function availabilityView(length=3){
  modal('Свободные даты',`<form id="free"><label>Искать начиная с<input type="date" required name="from" value="${page==='calendar'?selected:today}"></label>
- <div class="pair"><label>Дней подряд<input name="lengthDays" type="number" value="3" min="1" max="365" required></label><label>Мест<input name="count" type="number" value="1" min="1" max="999" required></label></div>
+ <div class="pair"><label>Дней подряд<input name="lengthDays" type="number" value="${length}" min="1" max="365" required></label><label>Мест<input name="count" type="number" value="1" min="1" max="999" required></label></div>
  <button class="primary">Показать варианты</button></form><p class="note">Занятые места считаются с заезда по выезд включительно. Заявки и ожидание места не занимают.</p><div id="found"></div>`);
  findDates(new FormData($('#free')))
 }

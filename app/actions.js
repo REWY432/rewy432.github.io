@@ -42,6 +42,17 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'availability':availabilityView();break;
+  case 'freeToday':availabilityView(1);break;
+  case 'fold':toggleToday(target);break;
+  case 'reminders':showReminders();break;
+  case 'expected':showExpected();break;
+  case 'goDay':selected=id;changePage('calendar');break;
+  case 'reminder':{
+   const item=reminders().find(r=>r.kind===id);
+   if(item)modal(item.title,list(item.rows),'reminders');else showReminders();
+   break
+  }
+  case 'chooseDates':openRange($('#visitForm'));break;
   case 'reserve':newVisit(null,null,{start:id,end:arg});break;
   case 'waitlist':modal('Лист ожидания',list(visits.filter(v=>v.status==='wait').sort((a,b)=>a.start.localeCompare(b.start)),'Список пуст')+action('newWait','Добавить в ожидание','primary'));break;
   case 'newWait':newVisit();$('#visitForm [name=status]').value='wait';updatePreview($('#visitForm'),'status');break;

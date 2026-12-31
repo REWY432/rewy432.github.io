@@ -87,7 +87,8 @@ function newVisit(v,p,dates){
  modal(v?'Изменить визит':'Новый визит',`<form id="visitForm" data-id="${v?.id||''}">
  ${v?identity(p):select('pet','Питомец',[['','Новая собака'],...petOptions()],p?.id||'')}
  <fieldset id="newPet" ${p?'hidden disabled':''}>${nameFields()}${select('size','Размер породы',Object.entries(sizes),1)}<details><summary>Хозяин, уход и скидка</summary>${profileFields()}</details></fieldset>
- ${pair(dateField('start','Заезд',start),dateField('end','Выезд',end))}
+ <input type="hidden" name="start" value="${start}"><input type="hidden" name="end" value="${end}">
+ <button type="button" class="choose-dates" data-a="chooseDates" aria-haspopup="dialog"></button>
  ${select('status','Статус',Object.entries(labels),status)}
  ${pair(amountField('price','Цена за день, ₽',v?.price??(p?.rate||prices[size]),0),amountField('discount','Скидка, ₽',v?.discount||0,0,1e10))}
  ${!v?`<details><summary>Внести предоплату</summary>${pair(amountField('advance','Сумма, ₽',0),select('method','Способ',methods.map(m=>[m,m]),methods[0]))}</details>`:''}
@@ -98,6 +99,16 @@ function newVisit(v,p,dates){
  </form>`,v?'visit:'+v.id:'');
  updatePreview($('#visitForm'))
 }
+// The calendar and the form use the same pricing rules, including existing expenses.
+function quoteVisit(form,start,end){
+ const f=form.elements,v=byId(form.dataset.id),p=pet(v?.petId||f.pet?.value);
+ const price=+f.price.value,n=delta(start,end)+1;
+ const percent=v?v.discountPercent:p?p.loyalty||0:+f.loyalty.value;
+ const discount=(!v||percent)&&!form.dataset.manual?Math.max(0,Math.round(n*price*percent/100)):+f.discount.value;
+ const obj={...v,petId:p?.id,start,end,status:f.status.value,price,discount,expenses:v?.expenses||[],payments:v?.payments||[]};
+ const {free,duplicate,blocked}=availability(start,end,v?.id,p?.id);
+ return {obj,n,free,duplicate,blocked}
+}
 function updatePreview(form,changed=''){
  const f=form.elements,v=byId(form.dataset.id);
  const p=pet(v?.petId||f.pet?.value);
@@ -106,18 +117,17 @@ function updatePreview(form,changed=''){
  }
  if(['pet','size','rate'].includes(changed))f.price.value=(p?p.rate:+f.rate?.value)||prices[p?.size??f.size.value];
  const start=f.start.value,end=f.end.value;
- f.end.min=start;
+
  if((changed==='start'||changed==='end')&&start&&!form.dataset.status){
   if(!v)f.status.value=start>today?'booked':end<today?'done':'active';
   else if(['booked','active'].includes(v.status))f.status.value=start>today?'booked':'active'
  }
  if(changed==='status')form.dataset.status='true';
- const n=start&&end?delta(start,end)+1:0;
  if(changed==='discount')form.dataset.manual='true';
- if((!v||v.discountPercent)&&!form.dataset.manual)f.discount.value=Math.max(0,Math.round(n*f.price.value*(v?v.discountPercent:p?p.loyalty||0:+f.loyalty.value)/100));
- const obj={...v,petId:p?.id,start,end,status:f.status.value,price:+f.price.value,discount:+f.discount.value,expenses:v?.expenses||[],payments:v?.payments||[]};
+ const {obj,n,free}=quoteVisit(form,start,end);
+ if(!form.dataset.manual)f.discount.value=obj.discount;
  const problem=n>0?warning(obj):'Проверьте даты заезда и выезда.';
- const free=availability(start,end,v?.id,p?.id).free;
+ form.querySelector('.choose-dates').innerHTML=`${icon('CalendarRange',22)}<span><small>Заезд</small>${full(start)}</span>${icon('ArrowRight',16)}<span><small>Выезд</small>${full(end)}</span>${icon('ChevronRight',16)}`;
  $('.preview').innerHTML=n>0?line(days(n)+' × '+money(obj.price),money(total(obj)))+'<small>Оба дня включены. '+(free>0?'Свободно мест до брони — '+free:'Свободных мест нет')+'</small>'+(obj.discount||extra(obj)?line('Скидка и расходы учтены',''):'')+line('Остаток',money(balance(obj)-(+f.advance?.value||0))):'';
  const error=problem||(obj.discount>n*obj.price?'Скидка превышает стоимость проживания.':'')||(+f.advance?.value>total(obj)?'Предоплата превышает стоимость.':'');
  $('.form-error').textContent=error;

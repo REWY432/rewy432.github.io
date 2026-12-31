@@ -102,18 +102,21 @@ function releaseSheet(e){
 for(const name of ['pointerup','pointercancel','lostpointercapture'])dialog.addEventListener(name,releaseSheet);
 
 // Swipe over dates only, leaving vertical scroll and the visit resize handles alone.
-let swipe;
-main.addEventListener('pointerdown',e=>{
- const grid=e.target.closest('.grid');
- if(!grid||!e.isPrimary||e.pointerType!=='touch'){swipe=null;return}
- swipe={id:e.pointerId,x:e.clientX,y:e.clientY,grid}
-});
-main.addEventListener('pointercancel',()=>{swipe=null});
-main.addEventListener('pointerup',e=>{
- if(swipe?.id!==e.pointerId)return;
- const {x,y,grid}=swipe;
- swipe=null;
- const dx=e.clientX-x;
- if(!grid.isConnected||Math.abs(dx)<55||Math.abs(dx)<1.6*Math.abs(e.clientY-y))return;
- main.querySelector(dx<0?'[data-a=next]':'[data-a=prev]').click()
-});
+function enableSwipe(root,selector,turn){
+ let swipe;
+ root.addEventListener('pointerdown',e=>{
+  const grid=e.target.closest(selector);
+  if(!grid||!e.isPrimary||e.pointerType!=='touch'){swipe=null;return}
+  swipe={id:e.pointerId,x:e.clientX,y:e.clientY,grid}
+ });
+ root.addEventListener('pointercancel',()=>{swipe=null});
+ root.addEventListener('pointerup',e=>{
+  if(swipe?.id!==e.pointerId)return;
+  const {x,y,grid}=swipe;
+  swipe=null;
+  const dx=e.clientX-x;
+  if(!grid.isConnected||Math.abs(dx)<55||Math.abs(dx)<1.6*Math.abs(e.clientY-y))return;
+  turn(dx<0?1:-1)
+ })
+}
+enableSwipe(main,'.grid',n=>main.querySelector(n>0?'[data-a=next]':'[data-a=prev]').click());
