@@ -1,0 +1,2 @@
+Onest — https://github.com/google/fonts/tree/main/ofl/onest
+Lucide — https://lucide.dev
