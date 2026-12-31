@@ -41,6 +41,19 @@ document.addEventListener('click',async e=>{
    if(save(reason,true)){goHome();notify('База обновлена')}
    break
   }
+  case 'limits':limitsView();break;
+  case 'lift':{
+   const rule=db.limits.find(r=>r.id===id);
+   modal('Снять ограничение?',stay(rule)+action('liftConfirm:'+id,'Снять ограничение','primary'),'limits');break
+  }
+  case 'liftConfirm':db.limits=db.limits.filter(r=>r.id!==id);if(save('Снято ограничение мест')){render();limitsView()}break;
+  case 'smart':tariffSettings();break;
+  case 'season':$('#seasons').insertAdjacentHTML('beforeend',seasonFields());break;
+  case 'dropSeason':target.closest('fieldset').remove();break;
+  case 'extend':extension(v);break;
+  case 'plusDay':$('#extend').elements.end.value=add(v.end,+arg);previewExtension($('#extend'));break;
+  case 'cancelBooking':cancelView(v);break;
+  case 'ical':calendarExport(v);break;
   case 'availability':availabilityView();break;
   case 'freeToday':availabilityView(1);break;
   case 'fold':toggleToday(target);break;
@@ -90,6 +103,9 @@ document.addEventListener('click',async e=>{
   case 'period':if(period!==Number(id)){period=Number(id);render('period')}break;
   case 'revenue':revenueDetails(summary(id,id===month(today)?today:add(changeMonth(id,1),-1)));break;
   case 'breakdown':revenueDetails(selectedSummary());break;
+  case 'refunds':modal('К возврату',list(visits.filter(v=>balance(v)<0),'Нет сумм к возврату'));break;
+  case 'monthLedger':dailyLedger(summary(month(today),today));break;
+  case 'cancellations':modal('Отменённые брони',list(cancelledDuring(selectedSummary()),'За период отмен нет'));break;
   case 'ledger':dailyLedger(selectedSummary());break;
   case 'client':{const c=selectedSummary().clients[id];modal(esc(c.owner),list(c.items));break}
   case 'goal':modal('Цель на месяц','<form id="goalForm">'+amountField('goal','Доход по визитам, ₽',db.goal,0,1e10)+'<small>Введите 0, чтобы убрать цель.</small>'+submit('Сохранить цель')+'</form>');break;
@@ -125,16 +141,35 @@ document.addEventListener('input',e=>{
  const t=e.target;
  if(t.id==='find')$('#results').innerHTML=searchResults(t.value);
  if(t.id==='findpet'){search=t.value;$('#petResults').innerHTML=petResults()}
+ if(t.form?.id==='extend')previewExtension(t.form);
  if(t.form?.id==='visitForm')updatePreview(t.form,t.name)
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();
  const form=e.target,data=Object.fromEntries(new FormData(form)),id=form.dataset.id,v=byId(id);
  switch(form.id){
+  case 'calendarExport':exportAlerts(form,data,e.submitter?.value==='share');break;
+  case 'limits':saveLimit(form,data);break;
+  case 'smart':saveRules(form,data);break;
+  case 'extend':{
+   const next=previewExtension(form);
+   if(next){Object.assign(v,next);if(save('Продлён визит · '+v.name)){render();visit(v)}}
+   break
+  }
+  case 'cancelBooking':{
+   if(!v||['done','cancelled'].includes(v.status))break;
+   const amount=Number(data.returned||0);
+   if(amount>paid(v)||!integer(amount))break;
+   v.cancelled={day:today,reason:data.reason.trim()||'Причина не указана',original:total(v)};
+   if(amount)v.payments.push({day:today,amount:-amount,method:data.method,kind:'Возврат'});
+   v.status='cancelled';
+   if(refresh('Отмена брони · '+v.name))notify('Бронь отменена · запись в архиве');
+   break
+  }
   case 'pairing':connect(data);break;
   case 'free':findDates(new FormData(form));break;
   case 'rates':db.prices=sizes.map((_,i)=>+data['p'+i]);db.capacity=+data.capacity;
-   if(refresh('Тарифы и количество мест'))notify(occupancy(today)>db.capacity?'Сегодня превышен лимит мест':'Настройки сохранены');break;
+   if(refresh('Тарифы и количество мест'))notify(occupancy(today)>capacityOn(today)?'Сегодня превышен лимит мест':'Настройки сохранены');break;
   case 'goalForm':db.goal=+data.goal;refresh('Цель на месяц');break;
   case 'costForm':{
    const obj={title:data.title.trim(),amount:+data.amount,day:data.day,petId:data.petId};

@@ -14,6 +14,8 @@ async function install(){
 }
 function settings(){
  modal('Настройки',`<h3>Оформление</h3>${tabs('theme',[['light','Светлое'],['dark','Тёмное'],['auto','Системное']],theme)}
+ <div class="quick">${action('smart','Умные тарифы','','Percent')}${action('limits','Закрытые даты','','CalendarDays')}</div>
+ ${action('ical','Календарь iPhone','secondary','CalendarPlus')}
  <form id="rates">${amountField('capacity','Количество мест',db.capacity,1,999)}
  <h3>Стоимость дня</h3>${prices.map((p,i)=>amountField('p'+i,sizes[i]+' порода, ₽',p,1).replace('<label>','<label class="price">')).join('')}
  ${submit('Сохранить настройки')}</form>

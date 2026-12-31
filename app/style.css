@@ -539,3 +539,18 @@ input:focus,textarea:focus,select:focus{border-color:var(--green);box-shadow:0 0
  .range-body .hint{margin:4px 0 0}
  .date-grid button{min-height:39px}
 }
+.season{margin:8px 0;padding:6px 10px 0;background:var(--bg);border-radius:16px}
+.season .danger{align-self:center}
+#extend .primary:disabled{opacity:.5;cursor:default}
+#extend .preview .line{padding:5px 0}
+#cancelBooking .primary{background:#a3342d}
+.estimate .sum{background:var(--mint);border-radius:12px;border:0;margin:6px 0}
+.estimate .hint{padding:0 6px 5px}
+.estimate .option{font-size:14px}
+input[type=time]{appearance:none;min-width:0}
+.content .quick button{min-height:46px;font-weight:600}
+@media(max-width:365px){
+ .estimate .line{font-size:13px}
+ .estimate .sum{font-size:15px}
+ .quick button{padding-inline:3px}
+}

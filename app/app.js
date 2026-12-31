@@ -13,6 +13,7 @@ function render(effect='',direction=1){
 }
 function paymentLabel(v){
  const due=balance(v);
+ if(v.status==='cancelled')return paid(v)?'<small class="orange">Вернуть '+money(paid(v))+'</small>':'<small>Закрыто</small>';
  if(v.unverified)return '<small>Без сверки</small>';
  if(due<0)return '<small class="blue">Возврат '+money(-due)+'</small>';
  if(!due)return total(v)?'<small class="green">✓ Оплачено</small>':'<small>Бесплатно</small>';
@@ -21,14 +22,14 @@ function paymentLabel(v){
 }
 function row(v){
  const state=visitTab(v),active=state==='active',left=delta(today,v.end);
- const status=state==='overdue'?'Проверить выезд':v.status==='wait'?'Ожидание':v.status==='tentative'?'Заявка':
+ const status=v.status==='cancelled'?'Отменена':state==='overdue'?'Проверить выезд':v.status==='wait'?'Ожидание':v.status==='tentative'?'Заявка':
   active?(left===0?'Выезд сегодня':left===1?'Выезд завтра':'Ещё '+days(left)):
   state==='booked'?(v.start===shift(1)?'Заезд завтра':'Бронь'):'Завершён';
  const progress=active?Math.round(100*(term(v)-left)/term(v)):0;
  const dates=range(v)+(v.end.slice(0,4)!==today.slice(0,4)?' '+v.end.slice(0,4):'');
  return `<button data-a="visit" data-id="${v.id}" class="row visit-row ${active&&left===0?'leaving':''}">
  ${avatar(v)}<span class="who"><b>${esc(v.name)}</b><small>${esc(v.breed)}</small></span>
- <span class="amount"><b>${money(total(v))}</b>${paymentLabel(v)}</span>${icon('ChevronRight',16)}
+ <span class="amount"><b>${v.status==='cancelled'?'Отмена':money(total(v))}</b>${paymentLabel(v)}</span>${icon('ChevronRight',16)}
  <span class="timeline"><small>${dates}</small>
  ${active?`<span class="track" aria-hidden="true"><i style="width:${progress}%"></i></span>`:''}
  <small class="${active&&left===0||state==='overdue'?'orange':active?'green':state==='booked'?'blue':''}">${status}</small></span></button>`
@@ -38,7 +39,7 @@ function home(){
  const active=visits.filter(v=>visitTab(v)==='active'),booked=visits.filter(v=>visitTab(v)==='booked');
  const pending=visits.filter(needsCheckout);
  const events=todayEvents(),{arrival,departure}=events;
- const items=visits.filter(v=>filter==='all'||visitTab(v)===filter);
+ const items=visits.filter(v=>filter==='all'||visitTab(v)===filter||filter==='done'&&v.status==='cancelled');
  const order=sort==='default'?({active:'out',booked:'old'})[filter]||'new':sort;
  items.sort(({out:(a,b)=>a.end.localeCompare(b.end),new:(a,b)=>b.start.localeCompare(a.start),old:(a,b)=>a.start.localeCompare(b.start),name:(a,b)=>a.name.localeCompare(b.name,'ru')})[order]);
  return `<div class="dashboard"><aside>
@@ -59,19 +60,20 @@ function plan(a,d){
 }
 
 function freeText(day){
- const n=db.capacity-occupancy(day);
+ if(!capacityOn(day))return 'Закрыто';
+ const n=capacityOn(day)-occupancy(day);
  return n>=0?'Свободно '+n:'Сверх лимита на '+(-n)
 }
 function calendar(){
  const weekly=mode==='week',first=weekly?monday(selected):monday(month(selected));
  const length=weekly?7:Math.ceil(delta(first,changeMonth(selected,1))/7)*7;
  const dates=Array.from({length},(_,i)=>add(first,i));
- const chosen=visits.filter(v=>statusOn(v,selected));
- const visible=visits.filter(v=>v.start<=dates[6]&&v.end>=first&&v.status!=='wait').sort((a,b)=>a.start.localeCompare(b.start));
+ const chosen=visits.filter(v=>v.status!=='cancelled'&&statusOn(v,selected));
+ const visible=visits.filter(v=>v.start<=dates[6]&&v.end>=first&&v.status!=='wait'&&v.status!=='cancelled').sort((a,b)=>a.start.localeCompare(b.start));
  const head=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
  const daysHtml=dates.map((s,i)=>{
-  const n=occupancy(s),level=n>=db.capacity?'full':n>=db.capacity*.7?'tight':'open';
-  return `<button data-a="date" data-id="${s}" aria-label="${longDate(s)}, ${dogs(n)}, ${freeText(s)}" aria-pressed="${s===selected}" class="${month(s)!==month(selected)&&!weekly?'dim ':''}${level} ${s===today?'now':''}"><small>${weekly?head[i]:''}</small>${Number(s.slice(8))}<small>${n}</small></button>`
+  const n=occupancy(s),cap=capacityOn(s),level=n>=cap?'full':n>=cap*.7?'tight':'open';
+  return `<button data-a="date" data-id="${s}" aria-label="${longDate(s)}, ${dogs(n)}, ${freeText(s)}" aria-pressed="${s===selected}" class="${month(s)!==month(selected)&&!weekly?'dim ':''}${level} ${s===today?'now':''}"><small>${weekly?head[i]:''}</small>${Number(s.slice(8))}<small>${!cap?'×':limitOn(s)?n+'/'+cap:n}</small></button>`
  }).join('');
  const bars=visible.map(v=>{
   const start=Math.max(0,delta(first,v.start)),end=Math.min(6,delta(first,v.end));
@@ -80,11 +82,12 @@ function calendar(){
  const wait=visits.filter(v=>v.status==='wait');
  return `<div class="heading"><h1>Календарь</h1><button class="link" data-a="today">Сегодня</button></div>
  <div class="quick"><button data-a="availability">${icon('CalendarSearch',18)}Найти даты</button><button data-a="waitlist">Ожидание · ${wait.length}</button></div>
+ <div class="quick">${action('limits','Закрытые даты','','CalendarDays')}${action('ical','На iPhone','','CalendarPlus')}</div>
  ${tabs('mode',[['month','Месяц'],['week','Неделя']],mode)}
  <div class="board"><div class="heading">${btn('prev','ChevronLeft','Назад')}<b>${weekly?range({start:first,end:dates[6]}):cap(longDate(selected,{month:'long',year:'numeric'}))}</b>${btn('next','ChevronRight','Вперёд')}</div>
  <div class="grid ${mode}">${weekly?'<span>Собак</span>':head.map(t=>'<span>'+t+'</span>').join('')}${daysHtml}</div>
  ${weekly?bars+'<p class="hint">Потяните за правый край полосы, чтобы изменить выезд.</p><div class="legend"><span>На месте</span><span>Бронь</span><span>Архив</span><span>Заявка</span></div>':'<div class="legend load"><span>Есть места</span><span>Мало мест</span><span>Мест нет</span></div>'}</div>
- <div class="heading"><h2>${longDate(selected)} · ${occupancy(selected)} из ${db.capacity}</h2>${btn('new','CalendarPlus','Новый визит на этот день')}</div>${list(chosen,'На эту дату визитов нет')}`
+ <div class="heading"><h2>${longDate(selected)} · ${occupancy(selected)} из ${capacityOn(selected)}</h2>${btn('new','CalendarPlus','Новый визит на этот день')}</div>${limitOn(selected)?action('limits',(capacityOn(selected)?'Лимит мест: '+capacityOn(selected):'Для брони закрыто')+' · '+esc(limitOn(selected).note||'Изменить'),'option orange'):''}${list(chosen,'На эту дату визитов нет')}`
 }
 function availabilityView(length=3){
  modal('Свободные даты',`<form id="free"><label>Искать начиная с<input type="date" required name="from" value="${page==='calendar'?selected:today}"></label>

@@ -17,7 +17,7 @@ function reminders(){
  addGroup('Проверить выезд',visits.filter(needsCheckout),'late');
  addGroup('Сегодня заезд без предоплаты',unpaid,'advance');
  addGroup('Завтра выезд',tomorrow,'out');
- const fullDay=[today,shift(1),shift(2)].find(day=>occupancy(day)>=db.capacity);
+ const fullDay=[today,shift(1),shift(2)].find(day=>occupancy(day)>=capacityOn(day));
  if(fullDay)items.push({title:'Нет свободных мест',day:fullDay,kind:'full'});
  addGroup('Долги по завершённым визитам',owing(),'debt');
  return items
@@ -26,7 +26,7 @@ function showReminders(){
  const items=reminders();
  modal('Напоминания',items.map(item=>{
   const {rows,day,title,kind}=item;
-  const detail=day?full(day)+' · '+occupancy(day)+' из '+db.capacity:
+  const detail=day?full(day)+' · '+occupancy(day)+' из '+capacityOn(day):
    num(rows.length,'визит','визита','визитов')+(kind==='debt'?' · '+money(sum(rows,balance)):'');
   return action(day?'goDay:'+day:'reminder:'+kind,
    '<span>'+title+'<br><small>'+detail+'</small></span>'+icon('ChevronRight',18),'option')
@@ -41,9 +41,9 @@ function showExpected(){
 }
 function todayPanel({arrival,departure,expected}){
  const count=reminders().length;
- const used=occupancy(today),free=db.capacity-used;
- const bar=db.capacity<=12?Array.from({length:db.capacity},(_,i)=>'<i'+(i<used?' class="taken"':'')+'></i>').join(''):
-  '<i class="taken" style="flex:0 0 '+Math.min(100,used*100/db.capacity)+'%"></i>';
+ const used=occupancy(today),capacity=capacityOn(today),free=capacity-used;
+ const bar=capacity<=12?Array.from({length:capacity},(_,i)=>'<i'+(i<used?' class="taken"':'')+'></i>').join(''):
+  '<i class="taken" style="flex:0 0 '+Math.min(100,used*100/capacity)+'%"></i>';
  const stat=(a,ic,title,value)=>`<button data-a="${a}">${icon(ic,19)}<span><small>${title}</small><b>${value}</b></span></button>`;
  return `<section class="agenda">
  <div class="agenda-head"><button data-a="fold" aria-expanded="${!folded}" aria-controls="today-stats">Сегодня ${icon('ChevronDown',17)}</button>
@@ -52,7 +52,7 @@ function todayPanel({arrival,departure,expected}){
  ${stat('arrivals','ArrowDownLeft','Заезды',dogs(arrival.length))}
  ${stat('departures','ArrowUpRight','Выезды',dogs(departure.length))}
  ${stat('expected','Wallet','К оплате',money(sum(expected,balance)))}
- ${stat('freeToday','CalendarCheck',free<0?'Сверх лимита':'Свободно мест',(free<0?-free:free+' из '+db.capacity)+'<span class="capacity" aria-hidden="true">'+bar+'</span>')}
+ ${stat('freeToday','CalendarCheck',free<0?'Сверх лимита':'Свободно мест',(!capacity?'Закрыто':free<0?-free:free+' из '+capacity)+'<span class="capacity" aria-hidden="true">'+bar+'</span>')}
  </div></section>`
 }
 function toggleToday(target){

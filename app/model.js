@@ -29,12 +29,27 @@ const storageKey='boarding.pages.v4';
 const sum=(items,fn=x=>x.amount)=>items.reduce((acc,x)=>acc+fn(x),0);
 const term=v=>delta(v.start,v.end)+1;
 const extra=v=>sum(v.expenses)+(v.legacyAdjustment||0);
-const discount=v=>Math.min(v.price*term(v),v.discount||0);
-const net=v=>term(v)*v.price-discount(v);
-const total=v=>net(v)+extra(v);
+function lodging(v,start=v.start,end=v.end){
+ const t=v.tariff;
+ if(!t)return (1+delta(start,end))*v.price;
+ const long=term(v)>=t.after?t.long:0;
+ let cost=0;
+ for(let d=date(start),last=date(end);d<=last;d.setDate(d.getDate()+1)){
+  const day=iso(d),md=day.slice(5);
+  const special=t.special.find(r=>statusOn(r,day));
+  const holiday=t.holiday&&(md==='12-31'||md<='01-08');
+  const percent=special?special.percent:holiday?t.holiday:d.getDay()%6===0?t.weekend:0;
+  const family=t.family&&t.shared.some(r=>statusOn(r,day))?t.family:0;
+  cost+=Math.round(v.price*(100+percent)*(100-long)*(100-family)/1000000)
+ }
+ return cost
+}
+const discount=v=>Math.min(lodging(v),v.discount||0);
+const net=v=>Math.max(0,lodging(v)-(v.discount||0));
+const total=v=>v.status==='cancelled'?0:net(v)+extra(v);
 function reschedule(v,end){
  const next={...v,end};
- next.discount=v.discountPercent?Math.round(v.price*term(next)*v.discountPercent/100):discount(next);
+ next.discount=v.discountPercent?Math.round(lodging(next)*v.discountPercent/100):discount(next);
  return next
 }
 const paid=v=>sum(v.payments);
@@ -59,6 +74,8 @@ const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint3
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s;
 const full=s=>longDate(s,{day:'numeric',month:'short',year:'numeric'});
 const diff=(a,b)=>a>b?a:b;
+const limitOn=day=>(db.limits||[]).find(r=>statusOn(r,day));
+const capacityOn=day=>Math.min(db.capacity,limitOn(day)?.count??db.capacity);
 function occupancy(day,skip){
  return visits.filter(v=>v.id!=skip&&holds(v)&&statusOn(v,day)).length
 }
@@ -70,12 +87,22 @@ function availability(start,end,skip,petId){
   counts.set(first,(counts.get(first)||0)+1);
   if(after<=end)counts.set(after,(counts.get(after)||0)-1)
  }
- let n=0,peak=0,blocked='';
- for(const day of [...counts.keys()].sort()){
-  n+=counts.get(day);peak=Math.max(n,peak);
-  if(n>=db.capacity&&!blocked)blocked=day
+ for(const r of db.limits||[]){
+  for(const d of [r.start,add(r.end,1)])if(d>=start&&d<=end&&!counts.has(d))counts.set(d,0)
  }
- return {free:db.capacity-peak,blocked,duplicate:overlapping.some(v=>v.petId===petId)}
+ const existing=skip!=null?byId(skip):null;
+ if(existing&&holds(existing)){
+  const after=add(existing.end,1);
+  if(after>=start&&after<=end&&!counts.has(after))counts.set(after,0)
+ }
+ let n=0,free=db.capacity,blocked='';
+ for(const day of [...counts.keys()].sort()){
+  n+=counts.get(day);
+  const remaining=capacityOn(day)-n;
+  free=Math.min(free,remaining);
+  if(remaining<=0&&!blocked&&!(existing&&holds(existing)&&statusOn(existing,day)))blocked=day
+ }
+ return {free,blocked,duplicate:overlapping.some(v=>v.petId===petId)}
 }
 function warning(v){
  if(!holds(v))return '';
@@ -92,13 +119,19 @@ function validate(x){
  }return set};
  const str=s=>typeof s==='string'&&s.length<=5000;
  ok(x.version===2&&integer(x.capacity,999)&&x.capacity>0&&integer(x.goal)&&Array.isArray(x.prices)&&x.prices.length===3&&x.prices.every(n=>integer(n,9999999)&&n>0));
+ const span=r=>validDate(r.start)&&validDate(r.end)&&r.start<=r.end;
+ const checkRates=t=>t&&integer(t.holiday,500)&&integer(t.weekend,500)&&integer(t.after,9999)&&t.after>0&&integer(t.long,100)&&integer(t.family,100)&&Array.isArray(t.special)&&t.special.every(r=>span(r)&&integer(r.percent,500));
+ if(x.limits){ids(x.limits);ok(x.limits.every(r=>span(r)&&integer(r.count,999)&&str(r.note)))}
+ if(x.tariff)ok(checkRates(x.tariff));
  const pets=ids(x.pets);ids(x.visits);ids(x.costs);
  for(const p of x.pets){
   ok(str(p.name)&&p.name.trim()&&str(p.breed)&&p.breed.trim()&&integer(p.size,2)&&integer(p.rate??0,9999999)&&integer(p.loyalty??0,100));
   for(const field of ['food','walk','care','owner','phone','age','telegram'])ok(str(p[field]??''))
  }
  for(const v of x.visits){
-  ok(typeof v.petId==='string'&&pets.has(v.petId)&&Object.hasOwn(labels,v.status)&&typeof v.status==='string'&&validDate(v.start)&&validDate(v.end)&&v.start<=v.end&&integer(v.price,9999999)&&v.price>=0&&integer(v.discount)&&Number.isSafeInteger(v.legacyAdjustment??0)&&integer(v.discountPercent??0,100)&&str(v.note??''));
+  ok(typeof v.petId==='string'&&pets.has(v.petId)&&(Object.hasOwn(labels,v.status)||v.status==='cancelled')&&typeof v.status==='string'&&validDate(v.start)&&validDate(v.end)&&v.start<=v.end&&integer(v.price,9999999)&&v.price>=0&&integer(v.discount)&&Number.isSafeInteger(v.legacyAdjustment??0)&&integer(v.discountPercent??0,100)&&str(v.note??''));
+  if(v.tariff)ok(checkRates(v.tariff)&&Array.isArray(v.tariff.shared)&&v.tariff.shared.every(span));
+  if(v.status==='cancelled')ok(validDate(v.cancelled?.day)&&str(v.cancelled?.reason)&&integer(v.cancelled?.original,Number.MAX_SAFE_INTEGER));
   ok(Array.isArray(v.expenses)&&Array.isArray(v.payments));
   for(const p of v.payments)ok(validDate(p.day)&&Number.isSafeInteger(p.amount)&&Math.abs(p.amount)<=1e10&&methods.includes(p.method)&&str(p.kind));
   for(const e of v.expenses)ok(integer(e.amount)&&str(e.title)&&validDate(e.day))

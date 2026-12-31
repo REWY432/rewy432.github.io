@@ -55,8 +55,9 @@ function profile(p){
  <h3>История · ${items.length}</h3>${line('Начислено за завершённые визиты',money(sum(items.filter(v=>v.status==='done'),total)))}${line('Получено за всё время',money(sum(items,paid)))}${list(items)}`)
 }
 function bill(v){
+ if(v.status==='cancelled')return line('К возврату',money(paid(v)),'sum');
  const due=balance(v);
- return line(days(term(v))+' × '+money(v.price),money(term(v)*v.price))+
+ return line(days(term(v))+' × '+money(v.price),money(term(v)*v.price))+pricingLine(v)+
  (discount(v)?line('Скидка','− '+money(discount(v))):'')+
  v.expenses.map(e=>line(esc(e.title),'+ '+money(e.amount))).join('')+
  (v.legacyAdjustment?line('Сверка с исходной таблицей',money(v.legacyAdjustment)):'')+
@@ -64,18 +65,22 @@ function bill(v){
  line(due<0?'К возврату':due?'Осталось получить':'Всё оплачено',money(Math.abs(due)),due?'orange':'green'))
 }
 function visit(v){
+ if(v.status==='cancelled')return cancelledView(v);
  const id=v.id,due=balance(v),pending=['tentative','wait'].includes(v.status);
  const status={done:'Вернуть на передержку',active:'Завершить визит',booked:'Отметить заезд',wait:'Подтвердить бронь',tentative:'Подтвердить бронь'};
  modal('Визит',identity(v)+`<div class="line"><strong class="green">${needsCheckout(v)?'Проверить выезд':labels[visitStatus(v)]}</strong>${action('edit:'+id,'Изменить','link','Pencil')}</div>
  ${stay(v)}${v.note?`<p class="note">${esc(v.note)}</p>`:''}${bill(v)}
+ ${['active','booked'].includes(visitStatus(v))?'<div class="quick">'+action('extend:'+id,'Продлить','','Plus')+action('ical:'+id,'На iPhone','','CalendarPlus')+'</div>':''}
  ${action('payments:'+id,v.unverified?'Сверить оплату':due>0?'Внести оплату':due<0?'Оформить возврат':'История оплат','primary','Wallet')}
  <div class="actions">${action('profile:'+v.petId,'Профиль','','Dog')}${action('receipt:'+id,'Выездной лист','','ReceiptText')}${action('expense:'+id,'Расход','','Plus')}${action('payments:'+id,'Платежи','','History')}</div>
- ${pending&&warning({...v,status:'booked'})?'<p class="warning">'+warning({...v,status:'booked'})+'</p>':''}${action('status:'+id,status[visitStatus(v)])}`)
+ ${pending&&warning({...v,status:'booked'})?'<p class="warning">'+warning({...v,status:'booked'})+'</p>':''}${action('status:'+id,status[visitStatus(v)])}
+ ${v.status!=='done'?action('cancelBooking:'+id,visitStatus(v)==='active'?'Оформить отмену':'Отменить бронь','danger'):''}`)
 }
 function payments(v){
  const due=balance(v),history=v.payments.map(p=>line(esc(p.kind)+' · '+esc(p.method)+'<br><small>'+full(p.day)+'</small>',money(p.amount))).join('');
+ if(v.status==='cancelled'&&!paid(v))return modal('История оплат',identity(v)+(history||empty('Нет платежей')),'visit:'+v.id);
  modal('Платежи',identity(v)+bill(v)+`${v.unverified?action('unpaid:'+v.id,'Подтвердить, что оплаты не было'):''}<form id="payment" data-id="${v.id}">
- ${pair(select('kind','Тип',[['Оплата','Оплата'],['Предоплата','Предоплата'],...(paid(v)>0?[['Возврат','Возврат']]:[])],due<0?'Возврат':visitStatus(v)==='booked'?'Предоплата':'Оплата'),amountField('amount','Сумма, ₽',Math.abs(due)||'',1,1e10))}
+ ${pair(select('kind','Тип',v.status==='cancelled'?[['Возврат','Возврат']]:[['Оплата','Оплата'],['Предоплата','Предоплата'],...(paid(v)>0?[['Возврат','Возврат']]:[])],due<0?'Возврат':visitStatus(v)==='booked'?'Предоплата':'Оплата'),amountField('amount','Сумма, ₽',Math.abs(due)||'',1,1e10))}
  ${pair(select('method','Способ',methods.map(m=>[m,m]),methods[0]),dateField('day','Дата',v.unverified&&v.end<today?v.end:today,'max="'+today+'"'))}
  <div class="form-error"></div>${submit('Сохранить платёж')}</form>${history?'<h3>История оплат</h3>'+history:''}`,'visit:'+v.id)
 }
@@ -90,6 +95,7 @@ function newVisit(v,p,dates){
  <input type="hidden" name="start" value="${start}"><input type="hidden" name="end" value="${end}">
  <button type="button" class="choose-dates" data-a="chooseDates" aria-haspopup="dialog"></button>
  ${select('status','Статус',Object.entries(labels),status)}
+ ${pricingOptions(v)}
  ${pair(amountField('price','Цена за день, ₽',v?.price??(p?.rate||prices[size]),0),amountField('discount','Скидка, ₽',v?.discount||0,0,1e10))}
  ${!v?`<details><summary>Внести предоплату</summary>${pair(amountField('advance','Сумма, ₽',0),select('method','Способ',methods.map(m=>[m,m]),methods[0]))}</details>`:''}
  ${area('note','Комментарий к визиту',v?.note)}
@@ -104,8 +110,10 @@ function quoteVisit(form,start,end){
  const f=form.elements,v=byId(form.dataset.id),p=pet(v?.petId||f.pet?.value);
  const price=+f.price.value,n=delta(start,end)+1;
  const percent=v?v.discountPercent:p?p.loyalty||0:+f.loyalty.value;
- const discount=(!v||percent)&&!form.dataset.manual?Math.max(0,Math.round(n*price*percent/100)):+f.discount.value;
- const obj={...v,petId:p?.id,start,end,status:f.status.value,price,discount,expenses:v?.expenses||[],payments:v?.payments||[]};
+ const tariff=snapshotRates(form,p,v);
+ const gross=lodging({start,end,price,tariff});
+ const discount=(!v||percent)&&!form.dataset.manual?Math.max(0,Math.round(gross*percent/100)):+f.discount.value;
+ const obj={...v,petId:p?.id,start,end,status:f.status.value,price,discount,tariff,expenses:v?.expenses||[],payments:v?.payments||[]};
  const {free,duplicate,blocked}=availability(start,end,v?.id,p?.id);
  return {obj,n,free,duplicate,blocked}
 }
@@ -128,8 +136,8 @@ function updatePreview(form,changed=''){
  if(!form.dataset.manual)f.discount.value=obj.discount;
  const problem=n>0?warning(obj):'Проверьте даты заезда и выезда.';
  form.querySelector('.choose-dates').innerHTML=`${icon('CalendarRange',22)}<span><small>Заезд</small>${full(start)}</span>${icon('ArrowRight',16)}<span><small>Выезд</small>${full(end)}</span>${icon('ChevronRight',16)}`;
- $('.preview').innerHTML=n>0?line(days(n)+' × '+money(obj.price),money(total(obj)))+'<small>Оба дня включены. '+(free>0?'Свободно мест до брони — '+free:'Свободных мест нет')+'</small>'+(obj.discount||extra(obj)?line('Скидка и расходы учтены',''):'')+line('Остаток',money(balance(obj)-(+f.advance?.value||0))):'';
- const error=problem||(obj.discount>n*obj.price?'Скидка превышает стоимость проживания.':'')||(+f.advance?.value>total(obj)?'Предоплата превышает стоимость.':'');
+ $('.preview').innerHTML=n>0?(obj.tariff?line(days(n)+' × '+money(obj.price),money(n*obj.price))+pricingLine(obj)+line('Итого со скидками',money(total(obj))):line(days(n)+' × '+money(obj.price),money(total(obj))))+'<small>Оба дня включены. '+(free>0?'Свободно мест до брони — '+free:'Свободных мест нет')+'</small>'+(obj.discount||extra(obj)?line('Скидка и расходы учтены',''):'')+line('Остаток',money(balance(obj)-(+f.advance?.value||0))):'';
+ const error=problem||(obj.discount>lodging(obj)?'Скидка превышает стоимость проживания.':'')||(+f.advance?.value>total(obj)?'Предоплата превышает стоимость.':'');
  $('.form-error').textContent=error;
  return !error
 }
@@ -138,6 +146,9 @@ function submitVisit(form,data,v){
  let p=pet(v?.petId||data.pet);
  if(!p){p={id:uid(),...profileFrom(data)};db.pets.push(p)}
  const obj={petId:p.id,discountPercent:form.dataset.manual?0:v?v.discountPercent||0:p.loyalty||0,start:data.start,end:data.end,status:data.status,note:data.note.trim(),price:+data.price,discount:+data.discount};
+ const tariff=snapshotRates(form,pet(v?.petId||data.pet),v);
+ if(tariff)obj.tariff=tariff;
+ else if(v)delete v.tariff;
  if(v)Object.assign(v,obj);
  else visits.unshift({...obj,id:uid(),expenses:[],payments:+data.advance?[{kind:'Предоплата',amount:+data.advance,method:data.method,day:today}]:[]});
  filter=needsCheckout(obj)?'all':visitTab(obj);

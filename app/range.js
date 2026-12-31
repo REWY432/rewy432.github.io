@@ -31,7 +31,7 @@ function openRange(form){
   const cells=7*Math.ceil(delta(first,changeMonth(view,1))/7);
   grid.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<span>'+d+'</span>').join('')+
    Array.from({length:cells},(_,i)=>{
-    const day=add(first,i),left=Math.max(0,db.capacity-occupancy(day,obj.id));
+    const day=add(first,i),left=Math.max(0,capacityOn(day)-occupancy(day,obj.id));
     const edge=day===start||day===end,inside=end&&day>start&&day<end;
     const label=full(day)+', свободно мест: '+left+(day===start?', заезд':'')+(day===end?', выезд':'');
     return `<button data-day="${day}" class="${month(day)!==view?'muted ':''}${edge?'edge':inside?'inside':''}"

@@ -20,7 +20,8 @@ function summary(from,to){
  const revenue=sum(closed,total),reimbursed=sum(closed,extra),cost=ownCost+reimbursed;
  const unchecked=closed.filter(v=>v.unverified).length;
  const incomplete=unchecked>0||rows.some(r=>r.visit&&byId(r.visit)?.unverified);
- let occupied=0;
+ let occupied=0,places=0;
+ for(let day=from;day<=to;day=add(day,1))places+=capacityOn(day);
  for(const v of visits.filter(holds)){
   if(v.start<=to&&v.end>=from)occupied+=1+delta(diff(v.start,from),v.end<to?v.end:to)
  }
@@ -42,12 +43,30 @@ function summary(from,to){
  const clients=[...owners.values()].sort((a,b)=>b.amount-a.amount);
  return {from,to,rows,closed,received,cashCost,incomplete,unchecked,revenue,reimbursed,ownCost,cost,profit:revenue-cost,clients,regular:clients.filter(o=>o.regular).length,
   avg:closed.length?+(sum(closed,term)/closed.length).toFixed(1):0,check:Math.round(sum(closed,total)/(closed.length||1)),
-  dogs:activePets.size,load:Math.round(100*occupied/((1+delta(from,to))*db.capacity))}
+  dogs:activePets.size,load:places?Math.round(100*occupied/places):0}
 }
 function forecast(s){
  const end=add(changeMonth(s,1),-1);
  return Math.round(sum(visits.filter(v=>['active','booked'].includes(v.status)&&v.start<=end&&v.end>=s),
-  v=>net(v)/term(v)*(1+delta(diff(v.start,s),v.end<end?v.end:end))))
+  v=>lodging(v,diff(v.start,s),v.end<end?v.end:end)*net(v)/(lodging(v)||1)))
+}
+function monthEstimate(){
+ const first=month(today),last=add(changeMonth(today,1),-1);
+ const items=visits.filter(v=>holds(v)&&inPeriod(v.end,first,last));
+ const amounts=state=>sum(items.filter(v=>visitTab(v)===state),total);
+ const done=amounts('done'),active=amounts('active'),booked=amounts('booked'),overdue=amounts('overdue');
+ return {done,active,booked,overdue,estimate:done+active+booked+overdue}
+}
+function estimateCard(current){
+ const x=monthEstimate();
+ return `<h2>Прогноз до конца месяца</h2><section class="board estimate">
+ ${line('Завершённые визиты',money(x.done))}
+ ${line('Текущие визиты',money(x.active))}
+ ${line('Подтверждённые брони',money(x.booked))}
+ ${x.overdue?line('Выезд не подтверждён',money(x.overdue),'orange'):''}
+ ${line('Ожидаемый доход',money(x.estimate),'sum')}
+ ${action('monthLedger','<span>Поступило за месяц</span><b>'+money(current.received)+'</b>'+icon('ChevronRight',16),'option')}
+ <p class="hint">Полный счёт относится к месяцу выезда. Поступления за вычетом возвратов показаны отдельно по датам платежей.${current.incomplete?' По части визитов оплата не сверена.':''}</p></section>`
 }
 const selectedSummary=()=>summary(changeMonth(today,1-period),today);
 function dailyLedger(s){
@@ -65,6 +84,7 @@ function costView(c){
  ${select('petId','Отнести к питомцу',[['','Общий расход'],...petOptions()],c?.petId)}
  <p class="note">Уменьшает прибыль. В счёт хозяину не входит.</p>${submit('Сохранить расход')}</form>${c?action('removeCost:'+c.id,'Удалить расход','danger'):''}`)
 }
+const cancelledDuring=s=>visits.filter(v=>v.status==='cancelled'&&inPeriod(v.cancelled.day,s.from,s.to));
 function finance(){
  const s=selectedSummary(),start=month(today),now=summary(start,today);
  const prev=summary(changeMonth(today,-1),add(start,-1));
@@ -82,14 +102,16 @@ function finance(){
  <div class="quick">${action('ledger','Операции','link','History')}${action('cost','Свой расход','link','Plus')}</div>
  <div class="board">${action('debts',`<span>Долги по завершённым визитам</span><b class="orange">${money(sum(owing(),balance))}</b>${icon('ChevronRight',16)}`,'option')}
  ${line('К оплате за текущие визиты',money(sum(visits.filter(v=>visitTab(v)==='active'),v=>Math.max(0,balance(v)))))}
- ${line('К возврату по всем визитам',money(sum(visits,v=>Math.max(0,-balance(v)))))}</div>
+ ${action('refunds','<span>К возврату по всем визитам</span><b>'+money(sum(visits,v=>Math.max(0,-balance(v))))+'</b>'+icon('ChevronRight',16),'option')}</div>
  ${visits.some(v=>v.unverified)?action('unverified','Без сверки за всё время · '+visits.filter(v=>v.unverified).length):''}
+ ${estimateCard(now)}
  <h2>Цель по доходу на месяц</h2><div class="board">${line(cap(longDate(today,{month:'long'})),money(now.revenue))}
  ${db.goal?`<progress value="${Math.max(goal,0)}" max="100"></progress>${line(goal+'% от цели',money(db.goal))}`:''}
  ${action('goal',db.goal?'Изменить цель':'Задать цель','link','Pencil')}</div>
  <h2>Доход по визитам, тыс. ₽</h2><div class="board chart">${chart.map(([a,n])=>`<button data-a="revenue" data-id="${a}" title="${money(n)}"><small>${(n/1000).toLocaleString('ru-RU',{maximumFractionDigits:1})}</small><i style="height:${Math.max(3,105*Math.abs(n)/max)}px;${n<0?'background:#db835e':''}"></i>${longDate(a,{month:'short'}).replace('.','')}</button>`).join('')}</div>
  <p class="hint">За этот месяц на сегодня ${gap<0?'на '+money(-gap)+' меньше':gap>0?'на '+money(gap)+' больше':'столько же'}, чем за весь прошлый месяц.</p>
- <h2>Прогноз по визитам</h2><div class="board">${[0,1,2,3].map(i=>{const a=changeMonth(today,i);return line(cap(longDate(a,{month:'long'})),money(forecast(a)))}).join('')}<p class="hint">Проживание по активным визитам и подтверждённым броням с учётом скидок, по дням.</p></div>
+ <h2>Проживание по дням</h2><div class="board">${[0,1,2,3].map(i=>{const a=changeMonth(today,i);return line(cap(longDate(a,{month:'long'})),money(forecast(a)))}).join('')}<p class="hint">Проживание по активным визитам и подтверждённым броням с учётом скидок, по дням.</p></div>
+ ${action('cancellations','Отменённые брони за период · '+cancelledDuring(s).length,'secondary','History')}
  <h2>Завершённые визиты</h2><div class="board">${line('Количество',s.closed.length)}${line('Питомцы',s.dogs)}${line('Средний чек',money(s.check))}${line('Средняя длительность',s.avg.toLocaleString('ru')+' дн.')}${line('Постоянные клиенты',s.regular)}</div>
  <h2>Прибыль по клиентам</h2><div class="board">${s.clients.slice(0,8).map((c,i)=>action('client:'+i,`<span>${esc(c.owner)} · ${c.items.length}</span><b>${money(c.amount)}</b>`,'option')).join('')||empty('За этот период визитов нет')}<p class="hint">Стоимость проживания после скидок за вычетом личных расходов на питомца. Общие расходы не распределяются.</p></div>
  <h2>Доход по сезонам за 12 месяцев</h2><div class="board">${season.map((n,i)=>line(['Зима','Весна','Лето','Осень'][i],money(n))).join('')}</div>
