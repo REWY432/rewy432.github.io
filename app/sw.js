@@ -1,4 +1,4 @@
-const CACHE='boarding-app-v4.09';
+const CACHE='boarding-app-v4.10';
 const files=['./','./index.html','./style.css','./app.webmanifest','./assets/Onest.ttf','./assets/park.svg','./assets/icon-192.png','./assets/icon-512.png',
  ...['zip','pdf','icons','model','app','finance','forms','storage','sync','reports','motion','agenda','range','booking','alerts','picker','cards','actions'].map(n=>'./'+n+'.js')];
 const known=new Set(files.map(n=>new URL(n,self.location.href).href));

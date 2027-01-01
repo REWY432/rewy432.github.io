@@ -70,7 +70,7 @@ function petStatsPanel(p,items){
  <p class="hint">Доход и средняя цена учитывают скидки и наценки по завершённым визитам. В платежи входят предоплаты за будущие визиты за вычетом возвратов.${s.unchecked?' Без сверки оплаты: '+s.unchecked+'.':''}</p>
  </details></section>`
 }
-function profile(p){
+function profile(p,back=''){
  const items=group(p.id).sort((a,b)=>b.start.localeCompare(a.start));
  const phone=(p.phone||'').replace(/[^\d+]/g,''),username=(p.telegram||'').replace(/^@/,'');
  const notes=[['Кормление',p.food],['Прогулки',p.walk],['Указания владельца',p.care]].filter(r=>r[1]).map(([t,s])=>`<p class="note"><b>${t}</b><br>${esc(s)}</p>`).join('');
@@ -79,7 +79,7 @@ function profile(p){
  ${line('Тариф в день',money(p.rate||prices[p.size]))}${p.loyalty?line('Скидка',p.loyalty+'%'):''}
  ${action('repeat:'+p.id,'Новый визит','primary','Plus')}
  ${petStatsPanel(p,items)}${notes}
- <h3>История · ${items.length}</h3>${list(items)}`)
+ <h3>История · ${items.length}</h3>${list(items)}`,back)
 }
 function bill(v){
  if(v.status==='cancelled')return line('К возврату',money(paid(v)),'sum');

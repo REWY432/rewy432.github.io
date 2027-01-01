@@ -15,7 +15,7 @@ function goHome(){filter='active';selected=today;mode='month';changePage('home')
 document.addEventListener('click',async e=>{
  const target=e.target.closest('button[data-a]');
  if(!target)return;
- const [a,param,arg]=target.dataset.a.split(':'),id=param??target.dataset.id,v=byId(id);
+ const [a,param,arg,extraArg]=target.dataset.a.split(':'),id=param??target.dataset.id,v=byId(id);
  if(['home','calendar','dogs','money'].includes(a)){changePage(a);return}
  switch(a){
   case 'incoming':incomingCalendar(id||today,arg);break;
@@ -120,7 +120,13 @@ document.addEventListener('click',async e=>{
   case 'cancellations':modal('Отменённые брони',list(cancelledDuring(selectedSummary()),'За период отмен нет'));break;
   case 'ledger':dailyLedger(selectedSummary());break;
   case 'client':{const c=selectedSummary().clients[id];modal(esc(c.owner),list(c.items));break}
-  case 'goal':modal('Цель на месяц','<form id="goalForm">'+amountField('goal','Доход по визитам, ₽',db.goal,0,1e10)+'<small>Введите 0, чтобы убрать цель.</small>'+submit('Сохранить цель')+'</form>');break;
+  case 'goal':modal('Цель на месяц','<form id="goalForm">'+amountField('goal','Доход по визитам, ₽',db.goal||'',0,1e10)+'<small>Цель повторяется каждый месяц. Прогресс обновляется с первого числа. Введите 0, чтобы убрать цель.</small>'+submit('Сохранить цель')+'</form>');break;
+  case 'audience':audience(id,arg?Number(arg):period,Number(extraArg||90));break;
+  case 'audiencePet':profile(pet(id),target.dataset.a.replace('audiencePet:'+id+':','audience:'));break;
+  case 'audienceMode':case 'audiencePeriod':case 'audienceLimit':{
+   const {mode,months,limit}=$('.audience').dataset;
+   audience(a==='audienceMode'?id:mode,Number(a==='audiencePeriod'?id:months),Number(a==='audienceLimit'?id:limit));break
+  }
   case 'debts':modal('Долги по визитам',owing().map(t=>action('payments:'+t.id,`<span>${esc(t.name)} · ${full(t.end)}</span><b>${money(balance(t))}</b>`,'option')).join('')||empty('Все счета оплачены'));break;
   case 'cost':costView(db.costs.find(c=>c.id===id));break;
   case 'removeCost':modal('Удалить расход?',action('deleteCost:'+id,'Подтвердить удаление','danger')+action('close','Отмена'));break;
@@ -187,7 +193,14 @@ document.addEventListener('submit',e=>{
    db.prices=next;db.capacity=+data.capacity;
    if(refresh('Тарифы и количество мест'))notify(occupancy(today)>capacityOn(today)?'Сегодня превышен лимит мест':'Настройки сохранены');break
   }
-  case 'goalForm':db.goal=+data.goal;refresh('Цель на месяц');break;
+  case 'goalForm':{
+   db.goal=+data.goal;
+   if(refresh('Цель на месяц')){
+    $('.estimate').scrollIntoView({block:'center'});
+    notify(db.goal?'Цель сохранена':'Цель убрана')
+   }
+   break
+  }
   case 'costForm':{
    const obj={title:data.title.trim(),amount:+data.amount,day:data.day,petId:data.petId};
    if(id)Object.assign(db.costs.find(c=>c.id===id),obj);
