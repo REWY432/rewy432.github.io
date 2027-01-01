@@ -44,15 +44,42 @@ function profileFrom(data){
 function editPet(p){
  modal(p?'Изменить профиль':'Новый питомец',`<form id="petForm" data-id="${p?.id||''}">${nameFields(p)}${duplicateButton}${select('size','Размер породы',Object.entries(sizes),p?.size??1)}${profileFields(p)}${submit('Сохранить питомца')}</form>`+(p&&!group(p.id).length?action('removePet:'+p.id,'Удалить профиль','danger'):''),p?'profile:'+p.id:'')
 }
+function petStatsPanel(p,items){
+ const s=petStats(p,items),change=s.change;
+ const metric=(title,value)=>`<div><small>${title}</small><b>${value}</b></div>`;
+ return `<section class="pet-stats">
+ <h3>Статистика питомца</h3>
+ <div class="pet-totals">
+  <small>Доход от проживания</small><strong>${money(s.income)}</strong>
+  <div class="pet-metrics">
+   ${metric('Завершено визитов',s.count)}${metric('Дней проживания',s.stayDays)}
+   ${metric('Скидки',money(s.savings))}${metric('В среднем за день',s.average===null?'—':money(s.average))}
+  </div>
+ </div>
+ ${s.count?'':'<p class="hint">Итоги появятся после первого завершённого визита.</p>'}
+ <div class="rate-history">
+  <small>Последнее изменение тарифа</small>
+  ${change?`<b>${money(change.from)} ${icon('ArrowRight',16)} ${money(change.to)}</b>
+  <small>${change.inferred?'По дате заезда':'По настройкам'} · ${full(change.day)}</small>`:'<b>Нет данных об изменениях</b>'}
+ </div>
+ <details><summary>Начисления и платежи</summary>
+ ${line('За проживание',money(s.income))}
+ ${line('Возмещение покупок',money(s.reimbursed))}
+ ${line('Доход по завершённым визитам',money(s.income+s.reimbursed))}
+ ${line('Получено за всё время',money(s.received))}
+ <p class="hint">Доход и средняя цена учитывают скидки и наценки по завершённым визитам. В платежи входят предоплаты за будущие визиты за вычетом возвратов.${s.unchecked?' Без сверки оплаты: '+s.unchecked+'.':''}</p>
+ </details></section>`
+}
 function profile(p){
  const items=group(p.id).sort((a,b)=>b.start.localeCompare(a.start));
  const phone=(p.phone||'').replace(/[^\d+]/g,''),username=(p.telegram||'').replace(/^@/,'');
  const notes=[['Кормление',p.food],['Прогулки',p.walk],['Указания владельца',p.care]].filter(r=>r[1]).map(([t,s])=>`<p class="note"><b>${t}</b><br>${esc(s)}</p>`).join('');
  modal('Профиль питомца',identity(p)+`<div class="line"><span>${esc(p.age||'Возраст не указан')}</span>${action('editPet:'+p.id,'Изменить','link','Pencil')}</div>
  <div class="note"><strong>${esc(p.owner||'Хозяин не указан')}</strong><div class="contacts">${phone?`<a href="tel:${phone}">${esc(p.phone)}</a>`:''} ${/^\w+$/.test(username)?`<a href="https://t.me/${username}" target="_blank" rel="noopener noreferrer">@${username}</a>`:esc(p.telegram)}</div></div>
- ${line('Тариф в день',money(p.rate||prices[p.size]))}${p.loyalty?line('Скидка',p.loyalty+'%'):''}${notes}
+ ${line('Тариф в день',money(p.rate||prices[p.size]))}${p.loyalty?line('Скидка',p.loyalty+'%'):''}
  ${action('repeat:'+p.id,'Новый визит','primary','Plus')}
- <h3>История · ${items.length}</h3>${line('Начислено за завершённые визиты',money(sum(items.filter(v=>v.status==='done'),total)))}${line('Получено за всё время',money(sum(items,paid)))}${list(items)}`)
+ ${petStatsPanel(p,items)}${notes}
+ <h3>История · ${items.length}</h3>${list(items)}`)
 }
 function bill(v){
  if(v.status==='cancelled')return line('К возврату',money(paid(v)),'sum');

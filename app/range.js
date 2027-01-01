@@ -1,12 +1,13 @@
 'use strict';
 // Keep the draft in this dialog until the user applies both dates.
-function openRange(form){
- const picker=document.createElement('dialog'),f=form.elements;
- let start=f.start.value,end=f.end.value,view=month(start),choosingEnd=false;
+function openRange(form,windowDates=null){
+ const picker=document.createElement('dialog'),f=form?.elements;
+ const publishing=!!windowDates;
+ let start=windowDates?.start??f.start.value,end=windowDates?.end??f.end.value,view=month(start),choosingEnd=false;
  picker.className='range-picker';
  picker.setAttribute('aria-labelledby','range-title');
  picker.innerHTML=`
- <div class="modal-head"><h2 id="range-title">Даты визита</h2>
+ <div class="modal-head"><h2 id="range-title">${publishing?'Свободное окно':'Даты визита'}</h2>
  <button class="icon" data-pick="cancel" aria-label="Закрыть без изменений">${icon('X')}</button></div>
  <div class="range-body">
  <div class="endpoints"><button data-pick="start"></button>${icon('ArrowRight',17)}<button data-pick="end"></button></div>
@@ -22,7 +23,8 @@ function openRange(form){
  const get=s=>picker.querySelector(s),grid=get('.date-grid');
  function draw(){
   const first=monday(view);
-  const {obj,n,free,duplicate,blocked}=quoteVisit(form,start,end||start);
+  const {obj,n,free,duplicate,blocked}=publishing?
+   {n:1+delta(start,end||start),...availability(start,end||start)}:quoteVisit(form,start,end||start);
   get('[data-pick=start]').innerHTML='<small>Заезд</small>'+full(start);
   get('[data-pick=end]').innerHTML='<small>Выезд</small>'+(end?full(end):'Выберите дату');
   get('[data-pick=start]').setAttribute('aria-pressed',String(!choosingEnd));
@@ -31,20 +33,20 @@ function openRange(form){
   const cells=7*Math.ceil(delta(first,changeMonth(view,1))/7);
   grid.innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<span>'+d+'</span>').join('')+
    Array.from({length:cells},(_,i)=>{
-    const day=add(first,i),left=Math.max(0,capacityOn(day)-occupancy(day,obj.id));
+    const day=add(first,i),left=Math.max(0,capacityOn(day)-occupancy(day,obj?.id));
     const edge=day===start||day===end,inside=end&&day>start&&day<end;
     const label=full(day)+', свободно мест: '+left+(day===start?', заезд':'')+(day===end?', выезд':'');
     return `<button data-day="${day}" class="${month(day)!==view?'muted ':''}${edge?'edge':inside?'inside':''}"
-     aria-label="${label}" aria-pressed="${!!(edge||inside)}" ${day===today?'aria-current="date"':''}>
+     aria-label="${label}" aria-pressed="${!!(edge||inside)}" ${day===today?'aria-current="date"':''} ${publishing&&day<today?'disabled':''}>
      ${+day.slice(8)}<small class="${left===0?'sold-out':''}">${left}</small></button>`
    }).join('');
   const issue=duplicate?'У питомца уже есть визит на эти даты':blocked?'Нет мест '+full(blocked):'';
   const message=issue||'Свободно мест на весь срок: '+free;
-  get('.range-foot div').innerHTML=`<div class="line"><b>${end?days(n)+(n>1?' · с днём выезда':''):'Выберите выезд'}</b><b>${end?money(total(obj)):''}</b></div>
+  get('.range-foot div').innerHTML=`<div class="line"><b>${end?days(n)+(n>1?' · с днём выезда':''):'Выберите выезд'}</b><b>${end&&!publishing?money(total(obj)):''}</b></div>
    <small class="${issue?'orange':''}">${end?message:'Для одного дня нажмите дату заезда ещё раз'}</small>`;
   const apply=get('[data-pick=apply]');
-  apply.disabled=!end;
-  apply.textContent=issue&&end&&holds(obj)?'Перенести даты в форму':'Применить даты'
+  apply.disabled=!end||publishing&&(free<1||start<today);
+  apply.textContent=publishing?'Показать карточку':issue&&end&&holds(obj)?'Перенести даты в форму':'Применить даты'
  }
  function turn(n){
   view=changeMonth(view,n);draw();appear(grid,n*12,0)
@@ -71,6 +73,7 @@ function openRange(form){
    case 'cancel':picker.close();return;
    case 'apply':
     if(!end)return;
+    if(publishing){picker.close();showWindowImage(start,end);return}
     f.start.value=start;f.end.value=end;
     updatePreview(form,'start');picker.close();return;
    case 'prev':turn(-1);return;

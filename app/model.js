@@ -29,17 +29,17 @@ const storageKey='boarding.pages.v4';
 const sum=(items,fn=x=>x.amount)=>items.reduce((acc,x)=>acc+fn(x),0);
 const term=v=>delta(v.start,v.end)+1;
 const extra=v=>sum(v.expenses)+(v.legacyAdjustment||0);
-function lodging(v,start=v.start,end=v.end){
+function lodging(v,start=v.start,end=v.end,beforeDiscounts=false){
  const t=v.tariff;
  if(!t)return (1+delta(start,end))*v.price;
- const long=term(v)>=t.after?t.long:0;
+ const long=!beforeDiscounts&&term(v)>=t.after?t.long:0;
  let cost=0;
  for(let d=date(start),last=date(end);d<=last;d.setDate(d.getDate()+1)){
   const day=iso(d),md=day.slice(5);
   const special=t.special.find(r=>statusOn(r,day));
   const holiday=t.holiday&&(md==='12-31'||md<='01-08');
   const percent=special?special.percent:holiday?t.holiday:d.getDay()%6===0?t.weekend:0;
-  const family=t.family&&t.shared.some(r=>statusOn(r,day))?t.family:0;
+  const family=!beforeDiscounts&&t.family&&t.shared.some(r=>statusOn(r,day))?t.family:0;
   cost+=Math.round(v.price*(100+percent)*(100-long)*(100-family)/1000000)
  }
  return cost
@@ -70,6 +70,25 @@ function visitTab(v){
 const byId=id=>visits.find(v=>v.id==id);
 const pet=id=>db.pets.find(p=>p.id==id);
 const group=id=>visits.filter(v=>v.petId==id);
+function trackRate(p,from,to){
+ if(from!==to)p.rateChange={day:today,from,to}
+}
+function petStats(p,items=group(p.id)){
+ const closed=items.filter(v=>v.status==='done'&&v.end<=today).sort((a,b)=>b.start.localeCompare(a.start));
+ const count=closed.length,stayDays=sum(closed,term),income=sum(closed,net);
+ const savings=sum(closed,v=>lodging(v,v.start,v.end,true))-income;
+ const reimbursed=sum(closed,extra);
+ // Prior versions kept the price of each visit, but no timestamp for rate edits.
+ let change=p.rateChange;
+ for(let i=1;i<count;i++){
+  const current=closed[i-1],prior=closed[i];
+  if(current.price===prior.price)continue;
+  if(!change||current.start>change.day)change={day:current.start,from:prior.price,to:current.price,inferred:true};
+  break
+ }
+ return {count,stayDays,income,reimbursed,savings,change,average:stayDays?Math.round(income/stayDays):null,
+  unchecked:closed.filter(v=>v.unverified).length,received:sum(items,paid)}
+}
 const uid=()=>crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 const validDate=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&iso(date(s))===s;
 const full=s=>longDate(s,{day:'numeric',month:'short',year:'numeric'});
@@ -128,6 +147,7 @@ function validate(x){
  if(x.tariff)ok(checkRates(x.tariff));
  const pets=ids(x.pets);ids(x.visits);ids(x.costs);
  for(const p of x.pets){
+  if(p.rateChange)ok(validDate(p.rateChange.day)&&integer(p.rateChange.from,9999999)&&integer(p.rateChange.to,9999999));
   ok(str(p.name)&&p.name.trim()&&str(p.breed)&&p.breed.trim()&&integer(p.size,2)&&integer(p.rate??0,9999999)&&integer(p.loyalty??0,100));
   for(const field of ['food','walk','care','owner','phone','age','telegram'])ok(str(p[field]??''))
  }

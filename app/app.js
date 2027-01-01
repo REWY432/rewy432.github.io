@@ -87,7 +87,9 @@ function calendar(){
  <div class="board"><div class="heading">${btn('prev','ChevronLeft','Назад')}<b>${weekly?range({start:first,end:dates[6]}):cap(longDate(selected,{month:'long',year:'numeric'}))}</b>${btn('next','ChevronRight','Вперёд')}</div>
  <div class="grid ${mode}">${weekly?'<span>Собак</span>':head.map(t=>'<span>'+t+'</span>').join('')}${daysHtml}</div>
  ${weekly?bars+'<p class="hint">Потяните за правый край полосы, чтобы изменить выезд.</p><div class="legend"><span>На месте</span><span>Бронь</span><span>Архив</span><span>Заявка</span></div>':'<div class="legend load"><span>Есть места</span><span>Мало мест</span><span>Мест нет</span></div>'}</div>
- ${action('monthImage','Свободные места для публикации','secondary','CalendarDays')}
+ <div class="publish-dates"><small>Для публикации</small><div class="quick">
+ ${action('monthImage','Весь месяц','','CalendarDays')}${action('windowDates','Свободное окно','','CalendarRange')}
+ </div></div>
  <div class="heading"><h2>${longDate(selected)} · ${occupancy(selected)} из ${capacityOn(selected)}</h2>${btn('new','CalendarPlus','Новый визит на этот день')}</div>${limitOn(selected)?action('limits',(capacityOn(selected)?'Лимит мест: '+capacityOn(selected):'Для брони закрыто')+' · '+esc(limitOn(selected).note||'Изменить'),'option orange'):''}${list(chosen,'На эту дату визитов нет')}`
 }
 function availabilityView(length=3){
@@ -101,7 +103,8 @@ function findDates(f){
  const options=[];
  for(let i=0;i<366&&options.length<8;i++){
   const a=add(start,i),b=add(a,n-1),{free}=availability(a,b);
-  if(free>=need)options.push(`<button class="option" data-a="reserve:${a}:${b}"><b>${range({start:a,end:b})}</b>Свободно ${free} ${icon('ChevronRight',16)}</button>`)
+  if(free>=need)options.push(`<div class="found-window"><button class="option" data-a="reserve:${a}:${b}"><b>${range({start:a,end:b})}</b>Свободно ${free} ${icon('ChevronRight',16)}</button>
+  ${a>=today?btn('windowImage:'+a+':'+b,'Upload','Карточка для публикации · '+range({start:a,end:b})):''}</div>`)
  }
  $('#found').innerHTML=options.join('')||'<p class="warning">В ближайшие 12 месяцев нет подходящих дат.</p>'
 }

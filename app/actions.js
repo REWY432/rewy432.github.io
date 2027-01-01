@@ -22,6 +22,11 @@ document.addEventListener('click',async e=>{
   case 'incomingMode':incomingCalendar(today,id);break;
   case 'bookingImage':showBookingImage(v);break;
   case 'monthImage':showMonthImage(id||month(selected));break;
+  case 'windowDates':{
+   const start=id||diff(today,page==='calendar'?selected:today);
+   openRange(null,{start,end:arg||start});break
+  }
+  case 'windowImage':showWindowImage(id,arg);break;
   case 'close':dismissSheet();break;
   case 'settings':settings();break;
   case 'theme':theme=id;persistLocal('boarding.theme',theme);applyTheme();settings();break;
@@ -176,8 +181,12 @@ document.addEventListener('submit',e=>{
   }
   case 'pairing':connect(data);break;
   case 'free':findDates(new FormData(form));break;
-  case 'rates':db.prices=sizes.map((_,i)=>+data['p'+i]);db.capacity=+data.capacity;
-   if(refresh('Тарифы и количество мест'))notify(occupancy(today)>capacityOn(today)?'Сегодня превышен лимит мест':'Настройки сохранены');break;
+  case 'rates':{
+   const next=sizes.map((_,i)=>+data['p'+i]);
+   for(const p of db.pets)if(!p.rate)trackRate(p,prices[p.size],next[p.size]);
+   db.prices=next;db.capacity=+data.capacity;
+   if(refresh('Тарифы и количество мест'))notify(occupancy(today)>capacityOn(today)?'Сегодня превышен лимит мест':'Настройки сохранены');break
+  }
   case 'goalForm':db.goal=+data.goal;refresh('Цель на месяц');break;
   case 'costForm':{
    const obj={title:data.title.trim(),amount:+data.amount,day:data.day,petId:data.petId};
@@ -196,7 +205,9 @@ document.addEventListener('submit',e=>{
   case 'petForm':{
    if(!form.dataset.confirmed&&!confirmGuest(form))break;
    const p=pet(id)||{id:uid()};
-   Object.assign(p,profileFrom(data));if(!id)db.pets.push(p);
+   const changes=profileFrom(data);
+   if(id)trackRate(p,p.rate||prices[p.size],changes.rate||prices[changes.size]);
+   Object.assign(p,changes);if(!id)db.pets.push(p);
    if(save('Профиль · '+p.name)){render();profile(p)}break
   }
   case 'expense':v.expenses.push({title:data.title.trim(),amount:+data.amount,day:data.day});if(save('Расход · '+v.name)){render();visit(v)}break;

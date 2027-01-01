@@ -188,3 +188,46 @@ function showMonthImage(start){
  cardPreview({title:'Свободные места',name:'Места-'+data.first.slice(0,7)+'.png',controls,
   alt:'Доступность мест · '+title,paint:art=>drawMonth(data,art)})
 }
+// No visit, owner, or private closure details are passed to the public image.
+function publicWindow(start,end){
+ if(!validDate(start)||!validDate(end)||start<today||end<start)return null;
+ const {free}=availability(start,end);
+ return free>0?{start,end,free}:null
+}
+function windowPeriod(start,end){
+ const dateWithMonth=day=>longDate(day,{day:'numeric',month:'long'});
+ if(start===end)return [dateWithMonth(start),start.slice(0,4)];
+ if(start.slice(0,4)!==end.slice(0,4))return [full(start)+' — '+full(end),''];
+ const from=month(start)===month(end)?Number(start.slice(8)):dateWithMonth(start);
+ return [from+' — '+dateWithMonth(end),end.slice(0,4)]
+}
+function drawWindow({start,end,free},art){
+ const {canvas,box,label,header,ink,green,muted,pawMark}=cardPainter();
+ const [period,year]=windowPeriod(start,end);
+ const duration=days(1+delta(start,end));
+ header(art,414);
+ label('Свободные',66,207,90,790,ink,'left',554);
+ label('даты',66,309,94,790,ink,'left',530);
+ box(0,414,1080,936,0,'#0c694f');
+ box(46,460,988,611,44,'#ffffff');
+ label('Домашняя передержка собак',540,554,44,550,muted,'center',894);
+ label(period,540,675,95,780,ink,'center',900);
+ label((year?year+' г.  ·  ':'')+duration+' проживания',540,775,44,560,green,'center',900);
+ box(104,859,872,150,75,'#ffecb7');
+ label('Свободно '+num(free,'место','места','мест'),540,934,59,740,'#62400e','center',810);
+ pawMark(100,1176,.85,'#98dfb9');
+ pawMark(980,1176,.85,'#98dfb9');
+ label('Запись в личные сообщения',540,1177,52,690,'#ffffff','center',786);
+ label('Обновлено '+full(today),540,1280,32,480,'#d4f4e3','center');
+ return canvas
+}
+function showWindowImage(start,end){
+ const data=publicWindow(start,end);
+ if(!data){
+  modal('Свободное окно','<p class="note">На весь выбранный срок нет свободных мест. Выберите другие даты.</p>'+action('windowDates','Выбрать даты','primary'));
+  return
+ }
+ const controls=action('windowDates:'+start+':'+end,'Изменить даты','link edit-window','CalendarRange');
+ cardPreview({title:'Свободное окно',name:'Окно-'+start+'-'+end+'.png',controls,
+  alt:windowPeriod(start,end).join(' ')+' · '+num(data.free,'место','места','мест'),paint:art=>drawWindow(data,art)})
+}
