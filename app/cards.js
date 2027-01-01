@@ -47,7 +47,7 @@ function cardPainter(){
   box(0,0,1080,1350,0,mint);
   pawMark(97,77,1.05,green);
   label('Передержка',147,80,40,760,ink);
-  const w=Math.min(508,baseline*240/190);
+  const w=Math.min(480,baseline*240/190);
   if(art)c.drawImage(art,1080-w,baseline-w*190/240,w,w*190/240);
   else pawMark(877,baseline/2,4.7,'#a3ddbf')
  }
@@ -55,22 +55,23 @@ function cardPainter(){
 }
 function drawBooking(b,art){
  const {canvas,box,label,dot,header,ink,green,muted}=cardPainter();
- header(art,435);
+ const headerEnd=414,inset=46,ticketTop=headerEnd+inset;
+ header(art,headerEnd);
  const confirmed=b.state==='booked';
  const status=confirmed?'Бронь подтверждена':b.state==='active'?'На передержке':b.state==='done'?'Визит завершён':'Детали визита';
- label(status,70,178,42,610,green,'left',554);
+ label(status,70,165,42,610,green,'left',554);
  const name=Array.from(b.name);
- if(name.length<=14)label(b.name,66,286,92,790,ink,'left',602);
+ if(name.length<=14)label(b.name,66,263,92,790,ink,'left',602);
  else{
   const at=Math.ceil(name.length/2);
-  label(name.slice(0,at).join(''),68,252,60,760,ink,'left',580);
-  label(name.slice(at).join(''),68,317,60,760,ink,'left',580)
+  label(name.slice(0,at).join(''),68,231,58,760,ink,'left',580);
+  label(name.slice(at).join(''),68,291,58,760,ink,'left',580)
  }
- label(days(b.length)+' проживания',70,388,37,520,ink,'left',545);
- box(0,435,1080,915,0,'#0c694f');
- box(46,435,988,826,44,'#ffffff');
- label('Заезд',105,518,35,530,muted);
- label('Выезд',598,518,35,530,muted);
+ label(days(b.length)+' проживания',70,353,37,520,ink,'left',545);
+ box(0,headerEnd,1080,canvas.height-headerEnd,0,'#0c694f');
+ box(inset,ticketTop,1080-2*inset,1261-ticketTop,44,'#ffffff');
+ label('Заезд',105,525,35,530,muted);
+ label('Выезд',598,525,35,530,muted);
  label(full(b.start),104,589,48,720,ink,'left',380);
  label(full(b.end),596,589,48,720,ink,'left',380);
  label('→',537,586,53,500,green,'center');
