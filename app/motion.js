@@ -45,10 +45,10 @@ function reveal(effect,old,direction){
   if(effect==='day'){
    tween($('.grid [aria-pressed=true]'),[{transform:'scale(.89)'},{transform:'scale(1.035)',offset:.6},{transform:'none'}],timing.move)
   }else{
-   appear($('.grid'),direction*16,0);
+   appear($('.grid,.heat-months'),direction*16,0);
    appear($('.board .heading b'),direction*8,0)
   }
-  appear(main.lastElementChild)
+  if(mode!=='year')appear(main.lastElementChild)
  }
 }
 function animateChart(){
@@ -119,4 +119,4 @@ function enableSwipe(root,selector,turn){
   turn(dx<0?1:-1)
  })
 }
-enableSwipe(main,'.grid',n=>main.querySelector(n>0?'[data-a=next]':'[data-a=prev]').click());
+enableSwipe(main,'.grid,.heat-months',n=>main.querySelector(n>0?'[data-a=next]':'[data-a=prev]').click());

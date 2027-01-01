@@ -713,3 +713,61 @@ input[type=time]{appearance:none;min-width:0}
  .estimate .sum{font-size:15px}
  .quick button{padding-inline:3px}
 }
+
+/* Annual occupancy */
+[data-heat]{background:var(--heat);color:#16362c}
+[data-heat=empty]{--heat:#e9eeeb;color:var(--mute)}
+[data-theme=dark] [data-heat=empty]{--heat:#364d46;color:var(--ink)}
+[data-heat=low]{--heat:#71d3a6}
+[data-heat=medium]{--heat:#f7d465}
+[data-heat=high]{--heat:#ff9e50}
+[data-heat=full]{--heat:#ef655b;color:#421712}
+[data-heat=closed]{--heat:repeating-linear-gradient(135deg,var(--mutebg) 0 3px,#899a9488 3px 4.5px);color:var(--ink)}
+[data-heat=over]{--heat:repeating-linear-gradient(135deg,#fc8d7e 0 3px,#e64a4a 3px 5px);color:#330d0d}
+.heat-year{padding:5px 14px 14px}
+.heat-year .heading{font-size:17px;margin:0 -6px 6px}
+.heat-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;border-radius:15px;padding:12px 0;background:var(--mint);color:var(--ink)}
+.heat-totals span{text-align:center;font-size:12px;font-weight:500}
+.heat-totals span+span{border-left:1px solid #38886945}
+.heat-totals b{display:block;font-size:17px;letter-spacing:-.03em;margin-top:3px;line-height:1.2}
+.heat-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(12px,4.6vw,27px);row-gap:12px;touch-action:pan-y pinch-zoom;padding:16px 3px 14px}
+.heat-months button{display:block;align-self:start;min-width:0;border-radius:5px}
+.heat-caption{display:flex;align-items:baseline;justify-content:space-between;font-size:14px;margin-bottom:5px}
+.heat-caption small{font-weight:550;font-size:12px;font-variant-numeric:tabular-nums}
+.heat-cells,.heat-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.heat-cells i{display:block;border-radius:25%;aspect-ratio:1}
+.heat-today{outline:2px solid var(--ink);outline-offset:-1px}
+.heat-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:7px 12px;border-top:1px solid var(--line);padding-top:12px;color:var(--mute)}
+.heat-legend span{display:inline-flex;align-items:center;gap:5px;font-size:12px}
+.heat-legend i{width:11px;height:11px;border-radius:3px}
+.heat-help{color:var(--mute);font-size:14px;line-height:1.5;padding-inline:5px}
+.heat-help summary{text-align:center;font-weight:550;color:var(--green);cursor:pointer;padding:12px 0}
+.heat-help p{margin-bottom:8px}
+.heat-days{gap:5px;margin:13px 0 0;text-align:center}
+.heat-days span{font-size:12px;color:var(--mute);padding-bottom:3px}
+.heat-days button{flex-direction:column;font-size:15px;font-weight:650;gap:0;min-height:45px;border-radius:11px}
+.heat-days button small{color:inherit;font-weight:500;font-size:11px}
+.heat-days button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+.heat-focus .heading{margin:8px 0 0}
+.heat-focus .heading b{color:var(--green);font-size:14px}
+@media(min-width:365px) and (max-width:534px){
+ .heat-months{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 14px;padding-inline:0}
+ .heat-caption{font-size:13px}
+ .heat-caption small{font-size:11px}
+}
+@media(min-width:535px){
+ .heat-months{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 24px}
+}
+@media(max-width:375px){
+ .heat-year{padding:3px 10px 12px}
+ .heat-totals b{font-size:15px}
+ .heat-months{column-gap:13px}
+ .heat-legend{column-gap:9px}
+ .heat-legend span,.heat-days button small{font-size:11px}
+ .heat-days{gap:4px}
+ .heat-days button{font-size:14px;border-radius:9px}
+}
+@media(hover:hover){
+ .heat-months button:hover{background:var(--soft);box-shadow:0 0 0 6px var(--soft)}
+ .heat-days button:hover{outline:2px solid var(--green)}
+}

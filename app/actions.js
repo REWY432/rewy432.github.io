@@ -68,7 +68,10 @@ document.addEventListener('click',async e=>{
   case 'fold':toggleToday(target);break;
   case 'reminders':showReminders();break;
   case 'expected':showExpected();break;
-  case 'goDay':selected=id;changePage('calendar');break;
+  case 'goDay':selected=id;if(mode==='year')mode='month';changePage('calendar');break;
+  case 'heatmap':selected=today;mode='year';changePage('calendar');break;
+  case 'heatMonth':showHeatMonth(id);break;
+  case 'heatDay':showHeatDay(id);break;
   case 'reminder':{
    const item=reminders().find(r=>r.kind===id);
    if(item)modal(item.title,list(item.rows),'reminders');else showReminders();
@@ -108,7 +111,7 @@ document.addEventListener('click',async e=>{
   case 'mode':if(mode!==id){mode=id;render('mode')}break;
   case 'prev':case 'next':{
    const n=a==='prev'?-1:1;
-   selected=mode==='week'?add(selected,n*7):changeMonth(selected,n);
+   selected=mode==='week'?add(selected,n*7):changeMonth(selected,mode==='year'?12*n:n);
    render('calendar',n);break
   }
 

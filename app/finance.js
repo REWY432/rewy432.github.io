@@ -262,6 +262,7 @@ function finance(){
  <div class="quick">${action('ledger','Операции','link','History')}${action('cost','Свой расход','link','Plus')}</div>
  ${incomingSummary()}
  ${clientCard(s)}
+ ${action('heatmap',icon('CalendarDays',22)+'<span>Загрузка за год<small>Тепловая карта по дням</small></span>'+icon('ChevronRight',18),'incoming-summary')}
  <div class="board">${action('debts',`<span>Долги по завершённым визитам</span><b class="orange">${money(sum(owing(),balance))}</b>${icon('ChevronRight',16)}`,'option')}
  ${line('К оплате за текущие визиты',money(sum(visits.filter(v=>visitTab(v)==='active'),v=>Math.max(0,balance(v)))))}
  ${action('refunds','<span>К возврату по всем визитам</span><b>'+money(sum(visits,v=>Math.max(0,-balance(v))))+'</b>'+icon('ChevronRight',16),'option')}</div>

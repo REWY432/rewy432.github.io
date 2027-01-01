@@ -65,6 +65,9 @@ function freeText(day){
  return n>=0?'Свободно '+n:'Сверх лимита на '+(-n)
 }
 function calendar(){
+ const heading=`<div class="heading"><h1>Календарь</h1><button class="link" data-a="today">Сегодня</button></div>`;
+ const modes=tabs('mode',[['month','Месяц'],['week','Неделя'],['year','Год']],mode);
+ if(mode==='year')return heading+modes+yearCalendar();
  const weekly=mode==='week',first=weekly?monday(selected):monday(month(selected));
  const length=weekly?7:Math.ceil(delta(first,changeMonth(selected,1))/7)*7;
  const dates=Array.from({length},(_,i)=>add(first,i));
@@ -80,10 +83,10 @@ function calendar(){
   return `<button class="bar" data-a="visit" data-id="${v.id}" aria-label="${esc(v.name)}, ${range(v)}"><span>${esc(v.name)}</span><i class="${visitStatus(v)}" style="grid-column:${2+start}/${end+3}">${end-start>=3?range(v):''}${v.end<=dates[6]?'<em data-grip="'+v.id+'" aria-hidden="true"></em>':''}</i></button>`
  }).join('');
  const wait=visits.filter(v=>v.status==='wait');
- return `<div class="heading"><h1>Календарь</h1><button class="link" data-a="today">Сегодня</button></div>
+ return `${heading}
  <div class="quick"><button data-a="availability">${icon('CalendarSearch',18)}Найти даты</button><button data-a="waitlist">Ожидание · ${wait.length}</button></div>
  <div class="quick">${action('limits','Закрытые даты','','CalendarDays')}${action('ical','На iPhone','','CalendarPlus')}</div>
- ${tabs('mode',[['month','Месяц'],['week','Неделя']],mode)}
+ ${modes}
  <div class="board"><div class="heading">${btn('prev','ChevronLeft','Назад')}<b>${weekly?range({start:first,end:dates[6]}):cap(longDate(selected,{month:'long',year:'numeric'}))}</b>${btn('next','ChevronRight','Вперёд')}</div>
  <div class="grid ${mode}">${weekly?'<span>Собак</span>':head.map(t=>'<span>'+t+'</span>').join('')}${daysHtml}</div>
  ${weekly?bars+'<p class="hint">Потяните за правый край полосы, чтобы изменить выезд.</p><div class="legend"><span>На месте</span><span>Бронь</span><span>Архив</span><span>Заявка</span></div>':'<div class="legend load"><span>Есть места</span><span>Мало мест</span><span>Мест нет</span></div>'}</div>
