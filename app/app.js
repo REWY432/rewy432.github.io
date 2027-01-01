@@ -134,13 +134,13 @@ const searchField=(id,value='')=>`<label class="find">${icon('Search',19)}<input
 
 function match(v,q){
  const p=pet(v.petId)||v;
- return [p.name,p.breed,p.owner,p.phone,p.telegram].join(' ').toLowerCase().includes(q.trim().toLowerCase())
+ return matchesPet(p,q)
 }
 function petResults(){
  const pets=db.pets.filter(p=>match(p,search)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
  return pets.length?`<div class="list">${pets.map(p=>{
  const n=group(p.id).length;
- return `<button class="row" data-a="profile:${p.id}">${avatar(p)}<span class="who"><b>${esc(p.name)}</b><small>${esc(p.breed)}${p.owner?' · '+esc(p.owner):''}</small></span><small>${num(n,'визит','визита','визитов')}</small>${icon('ChevronRight',17)}</button>`
+ return `<button class="row" data-a="profile:${p.id}">${avatar(p)}<span class="who"><b>${esc(p.name)}</b><small>${esc(p.breed)}${ownerHint(p)?' · '+esc(ownerHint(p)):''}</small></span><small>${num(n,'визит','визита','визитов')}</small>${icon('ChevronRight',17)}</button>`
  }).join('')}</div>`:empty('Питомцы не найдены')
 }
 function directory(){return `<div class="heading"><h1>Питомцы</h1><button class="link" data-a="addPet">${icon('Plus',17)}Питомец</button></div>${searchField('findpet',search)}<div id="petResults">${petResults()}</div>`}

@@ -42,7 +42,7 @@ function profileFrom(data){
  return {name:data.nickname.trim(),breed:data.breed.trim(),size:+data.size,owner:data.owner.trim(),phone:data.phone.trim(),telegram:data.telegram.trim(),age:data.age.trim(),loyalty:+data.loyalty,rate:+data.rate,food:data.food.trim(),walk:data.walk.trim(),care:data.care.trim()}
 }
 function editPet(p){
- modal(p?'Изменить профиль':'Новый питомец',`<form id="petForm" data-id="${p?.id||''}">${nameFields(p)}${select('size','Размер породы',Object.entries(sizes),p?.size??1)}${profileFields(p)}${submit('Сохранить питомца')}</form>`+(p&&!group(p.id).length?action('removePet:'+p.id,'Удалить профиль','danger'):''),p?'profile:'+p.id:'')
+ modal(p?'Изменить профиль':'Новый питомец',`<form id="petForm" data-id="${p?.id||''}">${nameFields(p)}${duplicateButton}${select('size','Размер породы',Object.entries(sizes),p?.size??1)}${profileFields(p)}${submit('Сохранить питомца')}</form>`+(p&&!group(p.id).length?action('removePet:'+p.id,'Удалить профиль','danger'):''),p?'profile:'+p.id:'')
 }
 function profile(p){
  const items=group(p.id).sort((a,b)=>b.start.localeCompare(a.start));
@@ -90,8 +90,10 @@ function newVisit(v,p,dates){
  const end=v?.end||dates?.end||add(start,1),size=p?.size??1;
  const status=v?visitStatus(v):(start>today?'booked':end<today?'done':'active');
  modal(v?'Изменить визит':'Новый визит',`<form id="visitForm" data-id="${v?.id||''}">
- ${v?identity(p):select('pet','Питомец',[['','Новая собака'],...petOptions()],p?.id||'')}
- <fieldset id="newPet" ${p?'hidden disabled':''}>${nameFields()}${select('size','Размер породы',Object.entries(sizes),1)}<details><summary>Хозяин, уход и скидка</summary>${profileFields()}</details></fieldset>
+ ${v?identity(p):`<input type="hidden" name="pet" value="${p?.id??''}">
+ <button class="pick-guest" type="button" data-a="pickGuest" aria-haspopup="dialog">${petChoice(p)}</button>
+ <button type="button" class="link new-guest" data-a="newGuest" ${p||!db.pets.length?'hidden':''}>${icon('Plus',17)}Новый питомец</button>`}
+ <fieldset id="newPet" ${p||db.pets.length?'hidden disabled':''}>${nameFields()}${select('size','Размер породы',Object.entries(sizes),1)}<details><summary>Хозяин, уход и скидка</summary>${profileFields()}</details>${duplicateButton}</fieldset>
  <input type="hidden" name="start" value="${start}"><input type="hidden" name="end" value="${end}">
  <button type="button" class="choose-dates" data-a="chooseDates" aria-haspopup="dialog"></button>
  ${select('status','Статус',Object.entries(labels),status)}
@@ -121,9 +123,10 @@ function updatePreview(form,changed=''){
  const f=form.elements,v=byId(form.dataset.id);
  const p=pet(v?.petId||f.pet?.value);
  if(changed==='pet'){
-  $('#newPet').hidden=$('#newPet').disabled=!!p;delete form.dataset.manual
+  $('#newPet').hidden=$('#newPet').disabled=!!p
  }
- if(['pet','size','rate'].includes(changed))f.price.value=(p?p.rate:+f.rate?.value)||prices[p?.size??f.size.value];
+ if(changed==='price')form.dataset.priceManual='1';
+ if(['pet','size','rate'].includes(changed)&&!form.dataset.priceManual)f.price.value=(p?p.rate:+f.rate?.value)||prices[p?.size??f.size.value];
  const start=f.start.value,end=f.end.value;
 
  if((changed==='start'||changed==='end')&&start&&!form.dataset.status){
@@ -142,8 +145,10 @@ function updatePreview(form,changed=''){
  return !error
 }
 function submitVisit(form,data,v){
+ if(!v&&!data.pet&&form.querySelector('#newPet').disabled){openGuestPicker(form);return}
  if(!updatePreview(form)){$('.form-error').scrollIntoView({block:'center'});return}
  let p=pet(v?.petId||data.pet);
+ if(!p&&!form.dataset.confirmed&&!confirmGuest(form))return;
  if(!p){p={id:uid(),...profileFrom(data)};db.pets.push(p)}
  const obj={petId:p.id,discountPercent:form.dataset.manual?0:v?v.discountPercent||0:p.loyalty||0,start:data.start,end:data.end,status:data.status,note:data.note.trim(),price:+data.price,discount:+data.discount};
  const tariff=snapshotRates(form,pet(v?.petId||data.pet),v);

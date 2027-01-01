@@ -66,6 +66,9 @@ document.addEventListener('click',async e=>{
    break
   }
   case 'chooseDates':openRange($('#visitForm'));break;
+  case 'pickGuest':openGuestPicker(target.form);break;
+  case 'newGuest':chooseGuest(target.form,null);break;
+  case 'duplicates':confirmGuest(target.form);break;
   case 'reserve':newVisit(null,null,{start:id,end:arg});break;
   case 'waitlist':modal('Лист ожидания',list(visits.filter(v=>v.status==='wait').sort((a,b)=>a.start.localeCompare(b.start)),'Список пуст')+action('newWait','Добавить в ожидание','primary'));break;
   case 'newWait':newVisit();$('#visitForm [name=status]').value='wait';updatePreview($('#visitForm'),'status');break;
@@ -142,6 +145,7 @@ document.addEventListener('input',e=>{
  if(t.id==='find')$('#results').innerHTML=searchResults(t.value);
  if(t.id==='findpet'){search=t.value;$('#petResults').innerHTML=petResults()}
  if(t.form?.id==='extend')previewExtension(t.form);
+ if(['visitForm','petForm'].includes(t.form?.id)&&['phone','nickname','breed'].includes(t.name))duplicateHint(t.form);
  if(t.form?.id==='visitForm')updatePreview(t.form,t.name)
 });
 document.addEventListener('submit',e=>{
@@ -186,6 +190,7 @@ document.addEventListener('submit',e=>{
    if(save(data.kind+' · '+v.name+' · '+money(amount))){render();visit(v)}break
   }
   case 'petForm':{
+   if(!form.dataset.confirmed&&!confirmGuest(form))break;
    const p=pet(id)||{id:uid()};
    Object.assign(p,profileFrom(data));if(!id)db.pets.push(p);
    if(save('Профиль · '+p.name)){render();profile(p)}break
