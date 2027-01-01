@@ -76,6 +76,9 @@ const full=s=>longDate(s,{day:'numeric',month:'short',year:'numeric'});
 const diff=(a,b)=>a>b?a:b;
 const limitOn=day=>(db.limits||[]).find(r=>statusOn(r,day));
 const capacityOn=day=>Math.min(db.capacity,limitOn(day)?.count??db.capacity);
+function spaceLevel(n,capacity){
+ return !capacity?'closed':n>=capacity?'full':n>=capacity*.7?'tight':'open'
+}
 function occupancy(day,skip){
  return visits.filter(v=>v.id!=skip&&holds(v)&&statusOn(v,day)).length
 }

@@ -18,6 +18,10 @@ document.addEventListener('click',async e=>{
  const [a,param,arg]=target.dataset.a.split(':'),id=param??target.dataset.id,v=byId(id);
  if(['home','calendar','dogs','money'].includes(a)){changePage(a);return}
  switch(a){
+  case 'incoming':incomingCalendar(id||today,arg);break;
+  case 'incomingMode':incomingCalendar(today,id);break;
+  case 'bookingImage':showBookingImage(v);break;
+  case 'monthImage':showMonthImage(id||month(selected));break;
   case 'close':dismissSheet();break;
   case 'settings':settings();break;
   case 'theme':theme=id;persistLocal('boarding.theme',theme);applyTheme();settings();break;

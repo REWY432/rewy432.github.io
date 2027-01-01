@@ -70,6 +70,7 @@ function visit(v){
  const status={done:'Вернуть на передержку',active:'Завершить визит',booked:'Отметить заезд',wait:'Подтвердить бронь',tentative:'Подтвердить бронь'};
  modal('Визит',identity(v)+`<div class="line"><strong class="green">${needsCheckout(v)?'Проверить выезд':labels[visitStatus(v)]}</strong>${action('edit:'+id,'Изменить','link','Pencil')}</div>
  ${stay(v)}${v.note?`<p class="note">${esc(v.note)}</p>`:''}${bill(v)}
+ ${!pending?action('bookingImage:'+id,'Карточка для хозяина','secondary','ReceiptText'):''}
  ${['active','booked'].includes(visitStatus(v))?'<div class="quick">'+action('extend:'+id,'Продлить','','Plus')+action('ical:'+id,'На iPhone','','CalendarPlus')+'</div>':''}
  ${action('payments:'+id,v.unverified?'Сверить оплату':due>0?'Внести оплату':due<0?'Оформить возврат':'История оплат','primary','Wallet')}
  <div class="actions">${action('profile:'+v.petId,'Профиль','','Dog')}${action('receipt:'+id,'Выездной лист','','ReceiptText')}${action('expense:'+id,'Расход','','Plus')}${action('payments:'+id,'Платежи','','History')}</div>

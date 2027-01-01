@@ -550,6 +550,40 @@ input:focus,textarea:focus,select:focus{border-color:var(--green);box-shadow:0 0
 input[type=time]{appearance:none;min-width:0}
 .content .quick button{min-height:46px;font-weight:600}
 
+/* Upcoming payments and image previews */
+.incoming-summary{width:100%;background:var(--surface);box-shadow:var(--shadow);border-radius:var(--r);padding:16px 13px;gap:10px;text-align:left;margin-bottom:12px}
+.incoming-summary>svg,.incoming-summary>b{color:var(--green)}
+.incoming-summary>span{flex:1;font-size:14px;font-weight:650}
+.incoming-summary small,.incoming-day small,.incoming .option small{display:block;font-size:12px;margin-top:3px}
+.incoming-summary>b{font-size:16px;max-width:38%;overflow-wrap:anywhere}
+.incoming .tabs{margin-top:0}
+.incoming .preview{padding-block:14px}
+.incoming .preview .line{padding:0}
+.incoming .hint{margin-block:12px}
+.incoming details{margin:0}
+.incoming-day{display:flex;align-items:center;text-align:left;padding:10px 4px;gap:8px;font-size:15px;list-style:none}
+.incoming-day::-webkit-details-marker{display:none}
+.incoming-day span{margin-right:auto;color:var(--ink)}
+.incoming-day.quiet,.incoming-day.quiet span{color:var(--mute)}
+.incoming-day.quiet{padding-right:29px;border-bottom:1px solid var(--line)}
+.incoming-day.quiet b{font-weight:450}
+.incoming details[open] .incoming-day svg{transform:rotate(180deg)}
+.incoming .option{background:var(--soft);border-radius:13px;font-size:14px;margin-bottom:5px;padding:10px}
+.incoming .option .avatar{flex:0 0 34px;width:34px;height:34px;font-size:15px}
+.share-card .month-nav{margin-top:-9px;margin-bottom:8px}
+.card-image{display:grid;place-items:center;min-height:100px}
+.card-image img{display:block;width:min(100%,45dvh);height:auto;max-width:100%;border-radius:18px;box-shadow:0 0 0 1px var(--line)}
+.card-tools{display:flex;gap:9px;justify-content:center;margin-top:5px}
+.card-tools button{font-size:14px;min-width:0}
+.card-tools button:disabled{opacity:.5}
+@media(max-width:375px){
+ .incoming-summary{gap:7px;padding:14px 10px}
+ .incoming-summary>span,.card-tools button{font-size:13px}
+ .incoming-summary>b{font-size:14px}
+ .incoming-summary>svg:first-child,.card-tools button svg{display:none}
+ .incoming .option{gap:6px;padding:9px 5px}
+}
+
 /* Guest search and identity checks */
 .pick-guest,.guest-row{display:flex;width:100%;text-align:left;gap:12px;justify-content:flex-start}
 .pick-guest{background:var(--soft);border-radius:16px;padding:14px;margin:2px 0 10px;font-weight:650}

@@ -69,6 +69,43 @@ function estimateCard(current){
  <p class="hint">Полный счёт относится к месяцу выезда. Поступления за вычетом возвратов показаны отдельно по датам платежей.${current.incomplete?' По части визитов оплата не сверена.':''}</p></section>`
 }
 const selectedSummary=()=>summary(changeMonth(today,1-period),today);
+function expectedPayments(from,to){
+ return visits.filter(v=>holds(v)&&!v.unverified&&v.end>=today&&inPeriod(v.end,from,to)&&balance(v)>0)
+}
+function incomingSummary(){
+ const amount=sum(expectedPayments(today,shift(6)),balance);
+ return action('incoming',icon('CalendarDays',22)+'<span>Ожидаемые поступления<small>За 7 дней с сегодняшнего дня</small></span><b>'+money(amount)+'</b>'+icon('ChevronRight',16),'incoming-summary')
+}
+function incomingCalendar(start=today,mode='week'){
+ const weekly=mode==='week';
+ const first=weekly?start:month(start),last=weekly?add(first,6):add(changeMonth(first,1),-1);
+ const items=expectedPayments(first,last),byDay=new Map();
+ for(const v of items){
+  if(!byDay.has(v.end))byDay.set(v.end,[]);
+  byDay.get(v.end).push(v)
+ }
+ const prev=weekly?add(first,-7):changeMonth(first,-1);
+ const next=weekly?add(first,7):changeMonth(first,1);
+ const title=weekly?range({start:first,end:last})+' '+last.slice(0,4):cap(longDate(first,{month:'long',year:'numeric'}));
+ const row=d=>{
+  const group=byDay.get(d)||[];
+  const label=d===today?'Сегодня':d===shift(1)?'Завтра':cap(longDate(d,{weekday:'long'}));
+  const summary=`<span><b>${label}</b><small>${short(d)}</small></span><b>${money(sum(group,balance))}</b>`;
+  if(!group.length)return '<div class="incoming-day quiet">'+summary+'</div>';
+  return `<details><summary class="incoming-day">${summary}${icon('ChevronDown',17)}</summary>
+   ${group.map(v=>action('payments:'+v.id,avatar(v)+'<span>'+esc(v.name)+'<small>'+esc(v.breed)+'</small></span><b>'+money(balance(v))+'</b>'+icon('ChevronRight',16),'option')).join('')}</details>`
+ };
+ const dates=weekly?Array.from({length:7},(_,i)=>add(first,i)):[...byDay.keys()].sort();
+ modal('Поступления',`<div class="incoming">
+ ${tabs('incomingMode',[['week','7 дней'],['month','Месяц']],mode)}
+ <div class="month-nav">${first>today?btn('incoming:'+prev+':'+mode,'ChevronLeft','Назад'):'<span class="icon"></span>'}
+ <b>${title}</b>${btn('incoming:'+next+':'+mode,'ChevronRight','Вперёд')}</div>
+ <div class="preview">${line('Осталось получить',money(sum(items,balance)))}</div>
+ <p class="hint">По датам выезда, с учётом платежей. Нажмите на день с суммой, чтобы увидеть визиты.</p>
+ ${dates.map(row).join('')||empty('Нет ожидаемых оплат')}
+ ${first>today?action('incoming','Вернуться к текущей неделе'):''}
+ <p class="hint">Без отмен, предварительных заявок и визитов с несверенной оплатой. Просроченные долги показаны отдельно.</p></div>`)
+}
 function dailyLedger(s){
  modal('Движение денег',`<p>${full(s.from)} — ${full(s.to)}</p>${s.incomplete?'<p class="note">В старой таблице есть визиты без сведений об оплате. Здесь показаны только записанные операции. Доход по визитам виден в сводке.</p>':''}${line('Получено после возвратов',money(s.received))}${line('Потрачено',money(s.cashCost))}${s.incomplete?'':line('Движение денег за период',money(s.received-s.cashCost),'sum')}${s.rows.map(r=>`<button class="option" data-a="${r.visit?'visit:'+r.visit:'cost:'+r.id}"><span>${esc(r.name)} ${esc(r.kind)}<br><small>${full(r.day)} ${esc(r.method)}</small></span><b class="${r.amount<0?'orange':'green'}">${money(r.amount)}</b></button>`).join('')||empty('Нет операций')}`)
 }
@@ -100,6 +137,7 @@ function finance(){
  <div class="board">${action('breakdown','Расчёт дохода и прибыли '+icon('ChevronRight',16),'option')}
  ${s.unchecked?`<p class="hint">За период не сверена оплата по ${s.unchecked} из ${s.closed.length} визитов. Начисления учтены в доходе.</p>`:''}</div>
  <div class="quick">${action('ledger','Операции','link','History')}${action('cost','Свой расход','link','Plus')}</div>
+ ${incomingSummary()}
  <div class="board">${action('debts',`<span>Долги по завершённым визитам</span><b class="orange">${money(sum(owing(),balance))}</b>${icon('ChevronRight',16)}`,'option')}
  ${line('К оплате за текущие визиты',money(sum(visits.filter(v=>visitTab(v)==='active'),v=>Math.max(0,balance(v)))))}
  ${action('refunds','<span>К возврату по всем визитам</span><b>'+money(sum(visits,v=>Math.max(0,-balance(v))))+'</b>'+icon('ChevronRight',16),'option')}</div>

@@ -4,7 +4,7 @@ let folded=readLocal(agendaKey)==='1';
 function todayEvents(){
  const arrival=visits.filter(v=>holds(v)&&v.start===today);
  const departure=visits.filter(v=>holds(v)&&v.end===today);
- const expected=departure.filter(v=>!v.unverified&&balance(v)>0);
+ const expected=expectedPayments(today,today);
  return {arrival,departure,expected}
 }
 function reminders(){
@@ -37,7 +37,7 @@ function showExpected(){
  modal('К оплате сегодня',line('Осталось получить',money(sum(expected,balance)),'sum')+
   '<p class="note">Остатки по выездам на сегодня. Учтены внесённые платежи. Визиты без сверки оплаты исключены.</p>'+
   (expected.map(v=>action('payments:'+v.id,'<span>'+esc(v.name)+'</span><b>'+money(balance(v))+'</b>'+icon('ChevronRight',16),'option')).join('')||
-  empty('Нет ожидаемых оплат')))
+  empty('Нет ожидаемых оплат'))+action('incoming','Календарь поступлений','secondary','CalendarDays'))
 }
 function todayPanel({arrival,departure,expected}){
  const count=reminders().length;
